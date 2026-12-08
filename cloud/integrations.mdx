@@ -2158,6 +2158,7 @@ You can integrate Cloudflare into ProjectDiscovery via one of two methods. A zon
      | Zone | DNS | Read |
 
    - Under **Zone Resources**, select at least one zone to discover. Select **All zones** only if you need account-wide discovery.
+   - Leave **Client IP Address Filtering** unset. Cloudflare API requests come from ProjectDiscovery platform servers, not dedicated scan IPs. Custom headers configured for scans are not sent on these requests.
    - Click **Continue to summary** \> **Create Token** and copy the generated token.
    - In ProjectDiscovery Cloud, select **API Token**, enter the token and an integration name, then click **Verify**.
 2. **Global API Key (broad access)**
@@ -2167,7 +2168,7 @@ You can integrate Cloudflare into ProjectDiscovery via one of two methods. A zon
 
 **Why both permissions?** Verify lists accessible zones, then reads DNS records from one of them. Zone / Zone / Read permits the first call; Zone / DNS / Read permits the second. A token with only Zone Read can list zones but fails Verify when it reads DNS records.
 
-**If Verify fails:** Check that the token is active, has both permissions above, and includes at least one accessible zone in **Zone Resources**. If it still fails, check whether the token was copied correctly or has expired.
+**If Verify fails:** Check that the token is active, has both permissions above, and includes at least one accessible zone in **Zone Resources**. If zone listing fails with an invalid token error, check the token value and any Client IP Address Filtering. A token restricted to dedicated scan IPs cannot authorize these platform requests.
 
 References:
 
