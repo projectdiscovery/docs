@@ -2136,13 +2136,6 @@ References
   Click here to open the Cloudflare integration configuration page in the ProjectDiscovery Cloud platform
 </Card>
 
-<img
-  src="/images/Cloudflare_integration_screen.png"
-  alt="Cloudflare Integration Screen"
-  title="Cloudflare Integration Screen"
-  style={{ width:"63%" }}
-/>
-
 Supported Cloudflare Services:
 
 - DNS and CDN assets
@@ -2153,37 +2146,34 @@ Supported Cloudflare Services:
 
 **Cloudflare Integration Methods:**
 
-You can integrate Cloudflare into ProjectDiscovery via one of two methods:
+You can integrate Cloudflare into ProjectDiscovery via one of two methods. A zone-scoped API token is recommended:
 
-1. **Global API Key**
-   - Go to Cloudflare Dashboard.
-   - Under "API Keys", locate the **Global API Key** and click **View.**
-   - Authenticate and copy the key.
-   - Now enter the Cloudflare account email and Global API Key copied in above step into ProjectDiscovery Cloud Platform.
-   - Give a unique Integration name and click **Verify**.
-2. **API Token** (Recommended)
-   - From the [Cloudflare dashboard ↗](https://dash.cloudflare.com/profile/api-tokens/), go to **My Profile** \> **API Tokens**.
-   - Select **Create Token** \> choose **Create Custom Token**.
-   - Set the following **read-only** permissions required for asset discovery:
+1. **API Token (recommended)**
+   - Open [Cloudflare API tokens](https://dash.cloudflare.com/profile/api-tokens/) and select **Create Token** \> **Create Custom Token**.
+   - Set both **read-only** permissions:
 
      | Permission Group | Permission | Access |
      |---|---|---|
      | Zone | Zone | Read |
      | Zone | DNS | Read |
 
-   - Under **Zone Resources**, select **All zones** (or choose specific zones to limit scope).
+   - Under **Zone Resources**, select at least one zone to discover. Select **All zones** only if you need account-wide discovery.
    - Click **Continue to summary** \> **Create Token** and copy the generated token.
-   - Now enter the API Token in ProjectDiscovery Cloud Platform.
-   - Give a unique Integration name and click **Verify**.
+   - In ProjectDiscovery Cloud, select **API Token**, enter the token and an integration name, then click **Verify**.
+2. **Global API Key (broad access)**
+   - Use this only when you cannot use a scoped API token.
+   - Open [Cloudflare API keys](https://dash.cloudflare.com/profile/api-keys), then view and copy the **Global API Key**.
+   - In ProjectDiscovery Cloud, select **Global API Key**, enter the account email, key, and an integration name, then click **Verify**.
 
-  <Tip>
-    For least-privilege access, use a scoped **API Token** instead of the Global API Key. The two permissions above (**Zone:Read** and **DNS:Read**) are the minimum required to pull DNS and CDN assets from Cloudflare.
-  </Tip>
+**Why both permissions?** Verify lists accessible zones, then reads DNS records from one of them. Zone / Zone / Read permits the first call; Zone / DNS / Read permits the second. A token with only Zone Read can list zones but fails Verify when it reads DNS records.
+
+**If Verify fails:** Check that the token is active, has both permissions above, and includes at least one accessible zone in **Zone Resources**. If it still fails, check whether the token was copied correctly or has expired.
 
 References:
 
-1. https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
-2. https://developers.cloudflare.com/fundamentals/api/reference/permissions/
+1. [Create a Cloudflare API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
+2. [List zones: Zone / Zone / Read](https://developers.cloudflare.com/api/resources/zones/methods/list/)
+3. [List DNS records: Zone / DNS / Read](https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/list/)
 
 ### Fastly
 
