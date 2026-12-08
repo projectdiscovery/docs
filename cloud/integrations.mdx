@@ -899,7 +899,7 @@ Before configuring the integration, make sure you have:
 To connect a single AWS account directly:
 
 1. **Create a Read-Only IAM User:** In the AWS IAM console, create a new IAM user for ProjectDiscovery integration. Assign **programmatic access** (which generates an Access Key ID and Secret Access Key).
-2. **Attach Required Policies:** Grant the user read-only permissions to the AWS services you want to monitor. You can use AWS-managed policies like **AmazonEC2ReadOnlyAccess**, **AmazonS3ReadOnlyAccess**, etc. for each service (see the **Required Permissions** section below).
+2. **Attach an action-limited policy:** Grant only the actions needed for the AWS services you select. Start with the [scanner policy example](#step-3-create-a-scanner-role), remove actions for services you do not use, and attach it to this IAM user. The same scanner permissions apply when you use a role instead of an IAM user.
 3. **Configure in ProjectDiscovery:**
    - Select **Single AWS Account (Access Key & Secret)**
    - Enter your **AWS Access Key ID** and **AWS Secret Access Key**
@@ -907,7 +907,9 @@ To connect a single AWS account directly:
    - Give the integration a unique name
    - Select the AWS services you want to monitor
 
-_Tip:_ Use an IAM user with minimal read-only permissions and rotate keys periodically for security.
+_Tip:_ AWS-managed read-only policies are broader than this integration requires. For example, `AmazonS3ReadOnlyAccess` permits reading objects, `AWSLambda_ReadOnlyAccess` permits retrieving function code, and `AmazonEC2ReadOnlyAccess` permits reading instance user data. Use an action-limited policy and rotate access keys periodically.
+
+The example policy lists buckets and reads their locations, but it does not grant `s3:GetObject`, `lambda:GetFunction`, or `ec2:DescribeInstanceAttribute`. Bucket tags and public access block metadata require separate `s3:GetBucketTagging` and `s3:GetBucketPublicAccessBlock` permissions if you choose to collect them.
 
 #### 2. Multiple AWS Accounts (Assume Role)
 
@@ -2136,13 +2138,6 @@ References
   Click here to open the Cloudflare integration configuration page in the ProjectDiscovery Cloud platform
 </Card>
 
-<img
-  src="/images/Cloudflare_integration_screen.png"
-  alt="Cloudflare Integration Screen"
-  title="Cloudflare Integration Screen"
-  style={{ width:"63%" }}
-/>
-
 Supported Cloudflare Services:
 
 - DNS and CDN assets
@@ -2153,15 +2148,9 @@ Supported Cloudflare Services:
 
 **Cloudflare Integration Methods:**
 
-You can integrate Cloudflare into ProjectDiscovery via one of two methods:
+You can integrate Cloudflare into ProjectDiscovery via one of two methods. Use a scoped API token for the least access:
 
-1. **Global API Key**
-   - Go to Cloudflare Dashboard.
-   - Under "API Keys", locate the **Global API Key** and click **View.**
-   - Authenticate and copy the key.
-   - Now enter the Cloudflare account email and Global API Key copied in above step into ProjectDiscovery Cloud Platform.
-   - Give a unique Integration name and click **Verify**.
-2. **API Token** (Recommended)
+1. **API Token** (Recommended)
    - From the [Cloudflare dashboard ↗](https://dash.cloudflare.com/profile/api-tokens/), go to **My Profile** \> **API Tokens**.
    - Select **Create Token** \> choose **Create Custom Token**.
    - Set the following **read-only** permissions required for asset discovery:
@@ -2171,14 +2160,20 @@ You can integrate Cloudflare into ProjectDiscovery via one of two methods:
      | Zone | Zone | Read |
      | Zone | DNS | Read |
 
-   - Under **Zone Resources**, select **All zones** (or choose specific zones to limit scope).
+   - Under **Zone Resources**, select only the zones you want ProjectDiscovery to discover. Select **All zones** only if you need account-wide discovery.
    - Click **Continue to summary** \> **Create Token** and copy the generated token.
    - Now enter the API Token in ProjectDiscovery Cloud Platform.
    - Give a unique Integration name and click **Verify**.
+2. **Global API Key**
+   - Use this only if a scoped API token cannot meet your needs. A Global API Key has broad account access.
+   - In the Cloudflare dashboard, open **My Profile** \> **API Tokens** \> **API Keys**, then view and copy the **Global API Key**.
+   - Enter the Cloudflare account email and Global API Key in ProjectDiscovery Cloud, give the integration a name, and click **Verify**.
 
   <Tip>
     For least-privilege access, use a scoped **API Token** instead of the Global API Key. The two permissions above (**Zone:Read** and **DNS:Read**) are the minimum required to pull DNS and CDN assets from Cloudflare.
   </Tip>
+
+**If Verify fails:** ProjectDiscovery first lists accessible zones, then reads DNS records from a zone. Confirm that the token is active, includes both **Zone / Zone / Read** and **Zone / DNS / Read**, and is scoped to at least one zone. A token with Zone Read alone can list zones but fails when Verify reads DNS records.
 
 References:
 
