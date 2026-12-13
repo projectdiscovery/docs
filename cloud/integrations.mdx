@@ -749,6 +749,97 @@ query {
 
 For detailed API documentation, refer to the [Linear API Documentation](https://developers.linear.app/docs/graphql/working-with-the-graphql-api).
 
+### Two-way sync
+
+Two-way sync keeps a vulnerability's status in step with its ticket. When someone closes or reopens a ticket in Jira, GitHub, GitLab, or Linear, ProjectDiscovery updates the vulnerability within seconds, so your team doesn't triage the same finding twice.
+
+| In your tracker | Vulnerability status |
+| --- | --- |
+| Ticket closed as done | Fixed |
+| Ticket closed as won't do | Accepted risk |
+| Ticket reopened | Open |
+
+- Won't do means "Close as not planned" in GitHub and a Canceled status in Linear. In Jira it means a Won't Do, Won't Fix, Declined, Rejected, or Cancelled resolution or status. GitLab has no won't-do state, so a closed GitLab issue always marks the vulnerability Fixed.
+- Only open, triaged, and fix-in-progress vulnerabilities are closed by the tracker, and only fixed or accepted-risk vulnerabilities are reopened. A vulnerability you marked as a false positive is never changed.
+- In Jira and Linear, tickets closed as duplicates are ignored.
+- If ProjectDiscovery can't read the ticket from your tracker when an event arrives, it tries again every 5 minutes for up to 24 hours.
+- The other direction still works as before: when ProjectDiscovery sees that a vulnerability is fixed, it closes the ticket.
+
+Sync applies to tickets that ProjectDiscovery created, whether from a scan or from a vulnerability's **Create ticket** action.
+
+<img
+  height="300"
+  src="/images/platform/ticketsync-webhook.png"
+/>
+
+#### Turn on two-way sync
+
+1. Open [Integrations](https://cloud.projectdiscovery.io/integrations), then add or edit your Jira, GitHub, GitLab, or Linear integration.
+2. Turn on **Two-way sync** and save the integration.
+3. Edit the integration again. The **Connect webhook** panel shows the webhook URL and secret for this integration. Each integration has its own URL and secret.
+4. Add the webhook in your tracker by following the steps for your tracker below.
+5. Back in ProjectDiscovery, click **Refresh** in the **Connect webhook** panel to check the status.
+
+#### Add the webhook in your tracker
+
+<Tabs>
+  <Tab title="Jira">
+    You need Jira administrator access.
+
+    1. In Jira, open **Settings → System → WebHooks** and click **Create a WebHook**.
+    2. Paste the webhook URL into **URL** and the secret into **Secret**.
+    3. Under **Issue related events**, enter a JQL filter for the projects ProjectDiscovery files tickets in, such as `project = SEC`. Then under **Issue**, tick **updated**.
+    4. Save the webhook.
+    5. Jira doesn't send a test event. Change the status of any issue covered by the webhook, and the status in ProjectDiscovery turns **Connected**.
+
+    See Atlassian's guide to [registering a webhook](https://developer.atlassian.com/cloud/jira/platform/webhooks/).
+  </Tab>
+  <Tab title="GitHub">
+    You need admin access to the repository.
+
+    1. In the repository, open **Settings → Webhooks** and click **Add webhook**.
+    2. Paste the webhook URL into **Payload URL** and set **Content type** to `application/json`.
+    3. Paste the secret into **Secret**.
+    4. Choose **Let me select individual events**, tick **Issues**, and untick **Pushes**.
+    5. Click **Add webhook**. GitHub sends a test event right away, so the status in ProjectDiscovery turns **Connected**.
+
+    See GitHub's guide to [creating webhooks](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks).
+  </Tab>
+  <Tab title="GitLab">
+    You need the Maintainer or Owner role in the project.
+
+    1. In the project, open **Settings → Webhooks** and click **Add new webhook**.
+    2. Paste the webhook URL into **URL** and the secret into **Secret token**.
+    3. Under **Trigger**, tick **Issues events**.
+    4. Click **Add webhook**.
+    5. Click **Test → Issues events** next to the new webhook. The status in ProjectDiscovery turns **Connected**.
+
+    See GitLab's guide to [webhooks](https://docs.gitlab.com/user/project/integrations/webhooks/).
+  </Tab>
+  <Tab title="Linear">
+    You need Linear workspace admin access. Linear creates the signing secret, so for Linear you paste the secret into ProjectDiscovery instead of copying it from ProjectDiscovery.
+
+    1. In Linear, open **Settings → API → Webhooks** and click **New webhook**.
+    2. Paste the webhook URL into **URL**, choose the team, and tick **Issues** under data change events.
+    3. Create the webhook and copy its **Signing secret**.
+    4. In ProjectDiscovery, paste the signing secret into the **Connect webhook** panel and save the integration.
+    5. Change the status of any issue in the team, and the status in ProjectDiscovery turns **Connected**.
+
+    See Linear's guide to [webhooks](https://linear.app/developers/webhooks).
+  </Tab>
+</Tabs>
+
+#### Webhook status
+
+The **Connect webhook** panel shows one of these:
+
+- **Not saved**: you turned on two-way sync for an existing integration, and the secret shown takes effect once you save the integration.
+- **Waiting for first event**: ProjectDiscovery hasn't received anything from your tracker yet. Check the URL and that the right event is ticked, then change an issue.
+- **Connected**: the last event arrived with the right secret. The time beside it shows when.
+- **Secret didn't match**: an event arrived, but its secret was wrong, so ProjectDiscovery ignored it. Copy the secret again into your tracker's webhook settings.
+
+The secret stays the same when you edit the integration. Turning two-way sync off deletes the secret; turning it on again creates a new one, so update the webhook in your tracker too.
+
 ## Cloud Asset Discovery
 
 ProjectDiscovery supports integrations with all popular cloud providers to automatically sync externally facing hosts for vulnerability scanning. This comprehensive approach ensures all your cloud resources with external exposure are continuously monitored, complementing our external discovery capabilities. The result is complete visibility of your attack surface across cloud environments through a simple web interface.
@@ -1648,7 +1739,26 @@ gcloud projects describe YOUR_PROJECT_ID --format='value(projectNumber)'
 ```
 </Note>
 
-**Step 6: Get the Provider Resource Path**
+**Step 6: Enable the Cloud Asset API**
+
+The GCP org-level integration uses the Cloud Asset Inventory API (`cloudasset.googleapis.com`) for all discovery operations. This API must be enabled in the project where you created the service account and WIF pool.
+
+```bash
+gcloud services enable cloudasset.googleapis.com --project="YOUR_PROJECT_ID"
+```
+
+To verify it is enabled:
+
+```bash
+gcloud services list \
+  --project="YOUR_PROJECT_ID" \
+  --filter="name:cloudasset.googleapis.com" \
+  --format="value(name,state)"
+```
+
+The output should show `ENABLED`. If the command returns no output, the API is not enabled — run the enable command above.
+
+**Step 7: Get the Provider Resource Path**
 
 ```bash
 gcloud iam workload-identity-pools providers describe projectdiscovery-oidc \
@@ -1663,13 +1773,13 @@ This returns a path like:
 projects/123456789012/locations/global/workloadIdentityPools/projectdiscovery-pool/providers/projectdiscovery-oidc
 ```
 
-**Step 7: Configure in ProjectDiscovery**
+**Step 8: Configure in ProjectDiscovery**
 
 In the ProjectDiscovery platform, create a new GCP integration and select **Workload Identity Federation** as the authentication method. Provide:
 
 | Field | Value |
 |---|---|
-| **Workload Identity Provider** | Full provider path from Step 6 |
+| **Workload Identity Provider** | Full provider path from Step 7 |
 | **Service Account Email** | `pd-cloudlist-reader@YOUR_PROJECT_ID.iam.gserviceaccount.com` |
 | **Organization ID** | Your numeric org ID — leave empty for project-level enumeration |
 | **Project IDs (Optional)** | Limit discovery to specific projects |
@@ -1696,7 +1806,17 @@ Click **Verify** to confirm the connection, then **Create & Start Discovery**.
 
 **"Google Cloud denied access" with Organization ID set**
 
-The service account does not have permissions at the org level. Ensure all four org-level roles are granted: `roles/cloudasset.viewer`, `roles/resourcemanager.organizationViewer`, `roles/resourcemanager.folderViewer`, and `roles/browser`. See the Organization-Level tab in the [Grant Permissions](#service-account-key) step for details.
+This error can have two causes:
+
+1. **Cloud Asset API not enabled** — The Cloud Asset Inventory API must be enabled in the project where your service account and WIF pool were created (the project number is visible in your Workload Identity Provider path). Check and enable it:
+   ```bash
+   # Check (use the project number from your WIF provider path)
+   gcloud services list --project="YOUR_PROJECT_NUMBER" --filter="name:cloudasset.googleapis.com" --format="value(name,state)"
+   # Fix
+   gcloud services enable cloudasset.googleapis.com --project="YOUR_PROJECT_NUMBER"
+   ```
+
+2. **Missing org-level IAM roles** — Ensure all required org-level roles are granted. See the Organization-Level tab in the [Grant Permissions](#service-account-key) step for details.
 
 **"GCP token exchange failed"** (WIF only)
 - Verify the Workload Identity Provider path is correct (check for typos)
@@ -2016,13 +2136,6 @@ References
   Click here to open the Cloudflare integration configuration page in the ProjectDiscovery Cloud platform
 </Card>
 
-<img
-  src="/images/Cloudflare_integration_screen.png"
-  alt="Cloudflare Integration Screen"
-  title="Cloudflare Integration Screen"
-  style={{ width:"63%" }}
-/>
-
 Supported Cloudflare Services:
 
 - DNS and CDN assets
@@ -2033,37 +2146,35 @@ Supported Cloudflare Services:
 
 **Cloudflare Integration Methods:**
 
-You can integrate Cloudflare into ProjectDiscovery via one of two methods:
+You can integrate Cloudflare into ProjectDiscovery via one of two methods. A zone-scoped API token is recommended:
 
-1. **Global API Key**
-   - Go to Cloudflare Dashboard.
-   - Under "API Keys", locate the **Global API Key** and click **View.**
-   - Authenticate and copy the key.
-   - Now enter the Cloudflare account email and Global API Key copied in above step into ProjectDiscovery Cloud Platform.
-   - Give a unique Integration name and click **Verify**.
-2. **API Token** (Recommended)
-   - From the [Cloudflare dashboard ↗](https://dash.cloudflare.com/profile/api-tokens/), go to **My Profile** \> **API Tokens**.
-   - Select **Create Token** \> choose **Create Custom Token**.
-   - Set the following **read-only** permissions required for asset discovery:
+1. **API Token (recommended)**
+   - Open [Cloudflare API tokens](https://dash.cloudflare.com/profile/api-tokens/) and select **Create Token** \> **Create Custom Token**.
+   - Set both **read-only** permissions:
 
      | Permission Group | Permission | Access |
      |---|---|---|
      | Zone | Zone | Read |
      | Zone | DNS | Read |
 
-   - Under **Zone Resources**, select **All zones** (or choose specific zones to limit scope).
+   - Under **Zone Resources**, select at least one zone to discover. Select **All zones** only if you need account-wide discovery.
+   - Leave **Client IP Address Filtering** unset. Cloudflare API requests come from ProjectDiscovery platform servers, not dedicated scan IPs. Custom headers configured for scans are not sent on these requests.
    - Click **Continue to summary** \> **Create Token** and copy the generated token.
-   - Now enter the API Token in ProjectDiscovery Cloud Platform.
-   - Give a unique Integration name and click **Verify**.
+   - In ProjectDiscovery Cloud, select **API Token**, enter the token and an integration name, then click **Verify**.
+2. **Global API Key (broad access)**
+   - Use this only when you cannot use a scoped API token.
+   - Open [Cloudflare API keys](https://dash.cloudflare.com/profile/api-keys), then view and copy the **Global API Key**.
+   - In ProjectDiscovery Cloud, select **Global API Key**, enter the account email, key, and an integration name, then click **Verify**.
 
-  <Tip>
-    For least-privilege access, use a scoped **API Token** instead of the Global API Key. The two permissions above (**Zone:Read** and **DNS:Read**) are the minimum required to pull DNS and CDN assets from Cloudflare.
-  </Tip>
+**Why both permissions?** Verify lists accessible zones, then reads DNS records from one of them. Zone / Zone / Read permits the first call; Zone / DNS / Read permits the second. A token with only Zone Read can list zones but fails Verify when it reads DNS records.
+
+**If Verify fails:** Check that the token is active, has both permissions above, and includes at least one accessible zone in **Zone Resources**. If zone listing fails with an invalid token error, check the token value and any Client IP Address Filtering. A token restricted to dedicated scan IPs cannot authorize these platform requests.
 
 References:
 
-1. https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
-2. https://developers.cloudflare.com/fundamentals/api/reference/permissions/
+1. [Create a Cloudflare API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
+2. [List zones: Zone / Zone / Read](https://developers.cloudflare.com/api/resources/zones/methods/list/)
+3. [List DNS records: Zone / DNS / Read](https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/list/)
 
 ### Fastly
 
