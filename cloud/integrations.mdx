@@ -54,6 +54,9 @@ icon: "plug-circle-plus"
   <Card title="DigitalOcean" icon="digital-ocean" href="#digitalocean">
     
   </Card>
+  <Card title="Vercel" icon="cloud" href="#vercel">
+    
+  </Card>
 </CardGroup>
 
 ## Notification Integrations
@@ -746,6 +749,97 @@ query {
 
 For detailed API documentation, refer to the [Linear API Documentation](https://developers.linear.app/docs/graphql/working-with-the-graphql-api).
 
+### Two-way sync
+
+Two-way sync keeps a vulnerability's status in step with its ticket. When someone closes or reopens a ticket in Jira, GitHub, GitLab, or Linear, ProjectDiscovery updates the vulnerability within seconds, so your team doesn't triage the same finding twice.
+
+| In your tracker | Vulnerability status |
+| --- | --- |
+| Ticket closed as done | Fixed |
+| Ticket closed as won't do | Accepted risk |
+| Ticket reopened | Open |
+
+- Won't do means "Close as not planned" in GitHub and a Canceled status in Linear. In Jira it means a Won't Do, Won't Fix, Declined, Rejected, or Cancelled resolution or status. GitLab has no won't-do state, so a closed GitLab issue always marks the vulnerability Fixed.
+- Only open, triaged, and fix-in-progress vulnerabilities are closed by the tracker, and only fixed or accepted-risk vulnerabilities are reopened. A vulnerability you marked as a false positive is never changed.
+- In Jira and Linear, tickets closed as duplicates are ignored.
+- If ProjectDiscovery can't read the ticket from your tracker when an event arrives, it tries again every 5 minutes for up to 24 hours.
+- The other direction still works as before: when ProjectDiscovery sees that a vulnerability is fixed, it closes the ticket.
+
+Sync applies to tickets that ProjectDiscovery created, whether from a scan or from a vulnerability's **Create ticket** action.
+
+<img
+  height="300"
+  src="/images/platform/ticketsync-webhook.png"
+/>
+
+#### Turn on two-way sync
+
+1. Open [Integrations](https://cloud.projectdiscovery.io/integrations), then add or edit your Jira, GitHub, GitLab, or Linear integration.
+2. Turn on **Two-way sync** and save the integration.
+3. Edit the integration again. The **Connect webhook** panel shows the webhook URL and secret for this integration. Each integration has its own URL and secret.
+4. Add the webhook in your tracker by following the steps for your tracker below.
+5. Back in ProjectDiscovery, click **Refresh** in the **Connect webhook** panel to check the status.
+
+#### Add the webhook in your tracker
+
+<Tabs>
+  <Tab title="Jira">
+    You need Jira administrator access.
+
+    1. In Jira, open **Settings → System → WebHooks** and click **Create a WebHook**.
+    2. Paste the webhook URL into **URL** and the secret into **Secret**.
+    3. Under **Issue related events**, enter a JQL filter for the projects ProjectDiscovery files tickets in, such as `project = SEC`. Then under **Issue**, tick **updated**.
+    4. Save the webhook.
+    5. Jira doesn't send a test event. Change the status of any issue covered by the webhook, and the status in ProjectDiscovery turns **Connected**.
+
+    See Atlassian's guide to [registering a webhook](https://developer.atlassian.com/cloud/jira/platform/webhooks/).
+  </Tab>
+  <Tab title="GitHub">
+    You need admin access to the repository.
+
+    1. In the repository, open **Settings → Webhooks** and click **Add webhook**.
+    2. Paste the webhook URL into **Payload URL** and set **Content type** to `application/json`.
+    3. Paste the secret into **Secret**.
+    4. Choose **Let me select individual events**, tick **Issues**, and untick **Pushes**.
+    5. Click **Add webhook**. GitHub sends a test event right away, so the status in ProjectDiscovery turns **Connected**.
+
+    See GitHub's guide to [creating webhooks](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks).
+  </Tab>
+  <Tab title="GitLab">
+    You need the Maintainer or Owner role in the project.
+
+    1. In the project, open **Settings → Webhooks** and click **Add new webhook**.
+    2. Paste the webhook URL into **URL** and the secret into **Secret token**.
+    3. Under **Trigger**, tick **Issues events**.
+    4. Click **Add webhook**.
+    5. Click **Test → Issues events** next to the new webhook. The status in ProjectDiscovery turns **Connected**.
+
+    See GitLab's guide to [webhooks](https://docs.gitlab.com/user/project/integrations/webhooks/).
+  </Tab>
+  <Tab title="Linear">
+    You need Linear workspace admin access. Linear creates the signing secret, so for Linear you paste the secret into ProjectDiscovery instead of copying it from ProjectDiscovery.
+
+    1. In Linear, open **Settings → API → Webhooks** and click **New webhook**.
+    2. Paste the webhook URL into **URL**, choose the team, and tick **Issues** under data change events.
+    3. Create the webhook and copy its **Signing secret**.
+    4. In ProjectDiscovery, paste the signing secret into the **Connect webhook** panel and save the integration.
+    5. Change the status of any issue in the team, and the status in ProjectDiscovery turns **Connected**.
+
+    See Linear's guide to [webhooks](https://linear.app/developers/webhooks).
+  </Tab>
+</Tabs>
+
+#### Webhook status
+
+The **Connect webhook** panel shows one of these:
+
+- **Not saved**: you turned on two-way sync for an existing integration, and the secret shown takes effect once you save the integration.
+- **Waiting for first event**: ProjectDiscovery hasn't received anything from your tracker yet. Check the URL and that the right event is ticked, then change an issue.
+- **Connected**: the last event arrived with the right secret. The time beside it shows when.
+- **Secret didn't match**: an event arrived, but its secret was wrong, so ProjectDiscovery ignored it. Copy the secret again into your tracker's webhook settings.
+
+The secret stays the same when you edit the integration. Turning two-way sync off deletes the secret; turning it on again creates a new one, so update the webhook in your tracker too.
+
 ## Cloud Asset Discovery
 
 ProjectDiscovery supports integrations with all popular cloud providers to automatically sync externally facing hosts for vulnerability scanning. This comprehensive approach ensures all your cloud resources with external exposure are continuously monitored, complementing our external discovery capabilities. The result is complete visibility of your attack surface across cloud environments through a simple web interface.
@@ -784,11 +878,12 @@ By covering these services, ProjectDiscovery can map out a broad range of AWS as
 
 **AWS Integration Methods**
 
-ProjectDiscovery supports three methods to connect to AWS, each suited for different use cases and security preferences:
+ProjectDiscovery supports four methods to connect to AWS, each suited for different use cases and security preferences:
 
 1. **Single AWS Account (Access Key & Secret)** – Direct credential-based authentication using an IAM User's Access Key ID and Secret Access Key to connect one AWS account. Choose this for quick setups or single-account monitoring.
 2. **Multiple AWS Accounts (Assume Role)** – Use one set of credentials to assume roles in multiple accounts. This method is ideal for organizations with multiple AWS accounts (e.g. dev, prod, etc.). You provide one account's credentials and the common role name that exists in all target accounts.
-3. **Cross-Account Role (Role ARN)** – Use a dedicated IAM role with an External ID for third-party access. This option lets you create a cross-account IAM role in your AWS account and grant ProjectDiscovery access via that role's Amazon Resource Name (ARN). This is the most secure integration method, as it follows AWS best practices for third-party account access.
+3. **Cross-Account Role (Role ARN)** – Use a dedicated IAM role with an External ID for third-party access. This option lets you create a cross-account IAM role in your AWS account and grant ProjectDiscovery access via that role's Amazon Resource Name (ARN).
+4. **Workload Identity Federation (Recommended)** – Connect without storing any AWS credentials. ProjectDiscovery's OIDC identity provider exchanges short-lived tokens with AWS for each scan. This is the most secure method — no long-lived keys to manage, rotate, or risk leaking.
 
 **Prerequisites**
 
@@ -847,25 +942,117 @@ The most secure method using ProjectDiscovery's service account:
    - Give the integration a unique name
    - Select the AWS services you want to monitor
 
-**Required Permissions**
+#### 4. Workload Identity Federation (Recommended)
 
-ProjectDiscovery needs read-only access to your AWS assets. The following AWS-managed policies are recommended:
+<Note>
+**Recommended.** Workload Identity Federation (WIF) eliminates long-lived AWS credentials entirely. ProjectDiscovery's OIDC identity provider exchanges short-lived tokens with AWS STS for each scan — no access keys are stored or need rotation.
+</Note>
 
-- EC2 - AmazonEC2ReadOnlyAccess
-- Route53 - AmazonRoute53ReadOnlyAccess
-- S3 - AmazonS3ReadOnlyAccess
-- Lambda - AWSLambda_ReadOnlyAccess
-- ELB - ElasticLoadBalancingReadOnly
-- Cloudfront - CloudFrontReadOnlyAccess
+**Benefits over credential-based methods:**
+- No long-lived access keys to manage or rotate
+- Tokens are short-lived and scoped per-scan
+- Audit trail in AWS CloudTrail shows federated identity access
+- Trust is scoped to your specific ProjectDiscovery workspace ID
+- Follows AWS security best practices for third-party integrations
 
-Alternatively, you can use this custom policy for minimal permissions:
+**Prerequisites:**
+- An AWS account with IAM admin access
+- AWS CLI configured (`aws configure`)
+- Your ProjectDiscovery **Team ID** (found in the platform sidebar)
 
-```json
+<Tip>
+**Finding your Team ID** — In the ProjectDiscovery platform, click on your team name in the left sidebar to reveal your Team ID. Use the copy button to copy it.
+
+<img
+  src="/images/pdcp-teamid.png"
+  alt="Finding your Team ID in ProjectDiscovery"
+  title="Finding your Team ID in ProjectDiscovery"
+  style={{ width:"45%" }}
+/>
+</Tip>
+
+**Step 1: Create the OIDC Identity Provider**
+
+Register ProjectDiscovery as a trusted OIDC provider in your AWS account.
+
+```bash
+aws iam create-open-id-connect-provider \
+  --url "https://oidc.projectdiscovery.io" \
+  --client-id-list "sts.amazonaws.com"
+```
+
+Save the OIDC Provider ARN from the output (e.g., `arn:aws:iam::123456789012:oidc-provider/oidc.projectdiscovery.io`).
+
+**Step 2: Create the WIF Role**
+
+Create an IAM role that ProjectDiscovery can assume via OIDC token exchange. The trust policy restricts access to your specific workspace.
+
+```bash
+ACCOUNT_ID="YOUR_AWS_ACCOUNT_ID"
+TEAM_ID="YOUR_PROJECTDISCOVERY_TEAM_ID"
+OIDC_PROVIDER="oidc.projectdiscovery.io"
+
+cat > trust-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "RequiredReadPermissions",
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::${ACCOUNT_ID}:oidc-provider/${OIDC_PROVIDER}"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "${OIDC_PROVIDER}:aud": "sts.amazonaws.com",
+          "${OIDC_PROVIDER}:sub": "${TEAM_ID}"
+        }
+      }
+    }
+  ]
+}
+EOF
+
+aws iam create-role \
+  --role-name PDWorkloadIdentityRole \
+  --assume-role-policy-document file://trust-policy.json
+```
+
+**Step 3: Create a Scanner Role**
+
+The WIF role is the trust boundary — it should **not** have direct resource permissions. Create a separate scanner role with read-only permissions in each account you want to scan, starting with the account where the WIF role lives.
+
+```bash
+ACCOUNT_ID="YOUR_AWS_ACCOUNT_ID"
+
+cat > scanner-trust-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::${ACCOUNT_ID}:role/PDWorkloadIdentityRole"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
+EOF
+
+aws iam create-role \
+  --role-name PDScannerRole \
+  --assume-role-policy-document file://scanner-trust-policy.json
+```
+
+Attach scanner permissions to the scanner role:
+
+```bash
+cat > scanner-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
       "Effect": "Allow",
       "Action": [
         "ec2:DescribeInstances",
@@ -873,6 +1060,7 @@ Alternatively, you can use this custom policy for minimal permissions:
         "route53:ListHostedZones",
         "route53:ListResourceRecordSets",
         "s3:ListAllMyBuckets",
+        "s3:GetBucketLocation",
         "lambda:ListFunctions",
         "elasticloadbalancing:DescribeLoadBalancers",
         "elasticloadbalancing:DescribeTargetGroups",
@@ -893,33 +1081,303 @@ Alternatively, you can use this custom policy for minimal permissions:
     }
   ]
 }
+EOF
+
+aws iam put-role-policy \
+  --role-name PDScannerRole \
+  --policy-name ScannerPermissions \
+  --policy-document file://scanner-policy.json
 ```
 
-**Verifying the Integration**
+<Note>
+For **multiple accounts**, repeat [Step 3](#step-3-create-a-scanner-role) in each account you want to scan — the role name must be the same (`PDScannerRole`) across all accounts. Use [AWS CloudFormation StackSets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/what-is-cfnstacksets.html), Terraform, or similar infrastructure-as-code tools to deploy the scanner role across all accounts at once.
+</Note>
 
-After configuring the integration, it's important to verify that ProjectDiscovery is successfully connected and enumerating your AWS assets:
+**Step 4: Grant the WIF Role AssumeRole Permission**
 
-- **Check Asset Discovery:** In the ProjectDiscovery platform, navigate to the cloud assets or inventory section. After a successful integration, you should start seeing resources from your AWS account(s) listed (for example, EC2 instance IDs, S3 bucket names, etc., corresponding to the integrated accounts). It may take a short while for the initial discovery to complete. If you see those assets, the integration is working.
-- **Test with a Known Resource:** As a quick test, pick a known resource (like a specific EC2 instance or S3 bucket in your AWS account) and search for it in ProjectDiscovery's asset inventory. If it appears, the connection is functioning and pulling data.
-- **Troubleshooting Errors:** If the integration fails or some assets are missing, consider these common issues:
-  - _Incorrect Credentials:_ Double-check that the Access Key and Secret (if used) were entered correctly and correspond to an active IAM user. If you recently created the user, ensure you copied the keys exactly (no extra spaces or missing characters).
-  - _Insufficient Permissions:_ If certain services aren't showing up, the IAM policy might be missing permissions. For example, if S3 buckets aren't listed, confirm that the policy includes `s3:ListAllMyBuckets`. Refer back to the Required Permissions and make sure all relevant actions are allowed. You can also use AWS IAM Policy Simulator or CloudTrail logs to see if any **AccessDenied** errors occur when ProjectDiscovery calls AWS APIs.
-  - _Assume Role Failures:_ In multi-account or cross-account setups, a common issue is a misconfigured trust relationship. If ProjectDiscovery cannot assume a role, you might see an error in the UI or logs like "AccessDenied: Not authorized to perform sts:AssumeRole". In that case, check the following:
-    - The trust policy of the IAM role (in target account) trusts the correct principal (either your primary account's IAM user/role ARN for multi-account, or ProjectDiscovery's external account ID for cross-account) and the External ID if applicable.
-    - The role name or ARN in the ProjectDiscovery config exactly matches the one in AWS (spelling/case must match).
-    - The primary credentials (for multi-account) have permission to call `AssumeRole`.
-  - _External ID Mismatch:_ For cross-account roles, if the external ID in ProjectDiscovery and the one in the IAM role's trust policy do not match, AWS will deny the assume request. Ensure you didn't accidentally copy the wrong value or include extra spaces. It must be exact.
-- **AWS CloudTrail Logs:** As an additional verification, you can check AWS CloudTrail in your account. When ProjectDiscovery connects, you should see events like `DescribeInstances`, `ListBuckets`, etc., being called by the IAM user or assumed role. For cross-account roles, you will see an `AssumeRole` event from ProjectDiscovery's AWS account ID, and subsequent calls under the assumed role's identity. This audit trail can confirm that the integration is working as intended and using only allowed actions.
+Allow the WIF role to assume scanner roles. Use a wildcard to cover all accounts, or list specific account ARNs.
 
-If all checks out, ProjectDiscovery is now actively monitoring your AWS environment. New resources launched in AWS should be detected on the next scan cycle, and any changes to your cloud footprint will be reflected in the platform. Make sure to regularly review the integration and update the IAM permissions if you start using new AWS services.
+```bash
+cat > assume-scanner-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::*:role/PDScannerRole"
+    }
+  ]
+}
+EOF
+
+aws iam put-role-policy \
+  --role-name PDWorkloadIdentityRole \
+  --policy-name AssumeScannerRole \
+  --policy-document file://assume-scanner-policy.json
+```
+
+**Step 5: Configure in ProjectDiscovery**
+
+| Field | Value |
+|---|---|
+| **OIDC Provider ARN** | ARN from Step 1 |
+| **WIF Role Name** | `PDWorkloadIdentityRole` |
+| **Scanner Role Name** | `PDScannerRole` |
+| **Account IDs** | AWS account IDs to scan, one per line |
+
+Click **Verify** to test the connection.
+
+<Note>
+For a single account, enter just that account's ID. For multiple accounts, list all account IDs — the scanner role must exist in each one.
+</Note>
+
+---
+
+**Optional: Organization Discovery**
+
+Instead of listing account IDs manually, you can have ProjectDiscovery automatically discover all accounts in your AWS Organization.
+
+**Step 6: Create an Organization Discovery Role**
+
+<Note>
+This role must be created in the **management (root) account** of your AWS Organization — only the management account has permission to call `organizations:ListAccounts`. If the WIF role already lives in the management account, use the same account ID for both variables.
+</Note>
+
+```bash
+MANAGEMENT_ACCOUNT_ID="YOUR_MANAGEMENT_ACCOUNT_ID"  # AWS Organization management account (use the same value as ACCOUNT_ID if WIF is in the management account)
+ACCOUNT_ID="YOUR_AWS_ACCOUNT_ID"                     # Account where WIF role lives
+
+cat > org-discovery-trust-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::${ACCOUNT_ID}:role/PDWorkloadIdentityRole"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
+EOF
+
+aws iam create-role \
+  --role-name PDOrgDiscoveryRole \
+  --assume-role-policy-document file://org-discovery-trust-policy.json
+```
+
+Attach organization read permissions:
+
+```bash
+cat > org-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "organizations:ListAccounts",
+        "organizations:DescribeOrganization"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+EOF
+
+aws iam put-role-policy \
+  --role-name PDOrgDiscoveryRole \
+  --policy-name OrgDiscoveryPermissions \
+  --policy-document file://org-policy.json
+```
+
+**Step 7: Allow the WIF role to assume the org discovery role**
+
+```bash
+MANAGEMENT_ACCOUNT_ID="YOUR_MANAGEMENT_ACCOUNT_ID"
+
+cat > assume-org-discovery-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::${MANAGEMENT_ACCOUNT_ID}:role/PDOrgDiscoveryRole"
+    }
+  ]
+}
+EOF
+
+aws iam put-role-policy \
+  --role-name PDWorkloadIdentityRole \
+  --policy-name AssumeOrgDiscoveryRole \
+  --policy-document file://assume-org-discovery-policy.json
+```
+
+**Configure in ProjectDiscovery:**
+
+| Field | Value |
+|---|---|
+| **OIDC Provider ARN** | ARN from Step 1 |
+| **WIF Role Name** | `PDWorkloadIdentityRole` |
+| **Scanner Role Name** | `PDScannerRole` |
+| **Org Discovery Role ARN** | `arn:aws:iam::MANAGEMENT_ACCOUNT_ID:role/PDOrgDiscoveryRole` |
+| **Exclude Account IDs** | _(optional)_ Account IDs to skip, one per line |
+
+Leave **Account IDs** empty — accounts are discovered automatically. Click **Verify** to test the connection.
+
+<Warning>
+**Scanner role is still required.** Organization Discovery only automates finding account IDs — the scanner role (`PDScannerRole` from [Step 3](#step-3-create-a-scanner-role)) must still exist in every account you want to scan. Use [AWS CloudFormation StackSets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/what-is-cfnstacksets.html), [Terraform](https://developer.hashicorp.com/terraform/tutorials/aws/aws-iam-policy), or [AWS Organizations delegated admin](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_delegate_policies.html) to deploy the scanner role across all accounts automatically.
+
+Accounts where the scanner role is missing will be silently skipped — no error is shown. To avoid blind spots, ensure the scanner role is deployed to all accounts before enabling org discovery.
+</Warning>
+
+---
+
+#### AWS Troubleshooting
+
+| Error | Fix |
+|---|---|
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Check OIDC provider URL, WIF role trust policy `sub` condition (Team ID), and `aud` condition (`sts.amazonaws.com`) |
+| `Access Denied` on AssumeRole | Check target role trust policy trusts `PDWorkloadIdentityRole`, and WIF role has `sts:AssumeRole` permission |
+| `Access Denied` on resource enumeration | Check scanner permissions are on `PDScannerRole`, not the WIF role |
+
+---
+
+#### API Setup
+
+You can set up the AWS integration entirely through the API. The process involves creating a cloudlist configuration, verifying it, and then using it to create an enumeration.
+
+The cloudlist configuration is a YAML array that must be **base64-encoded** before sending it to the API. Each connection method uses a different YAML structure, but the API calls are the same.
+
+**Configuration Format**
+
+<AccordionGroup>
+  <Accordion title="Single AWS Account (Access Key & Secret)">
+    ```yaml
+    - provider: aws
+      aws_access_key: "AKIAIOSFODNN7EXAMPLE"
+      aws_secret_key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+      aws_session_token: "optional-session-token"
+      services:
+        - ec2
+        - route53
+        - s3
+    ```
+  </Accordion>
+
+  <Accordion title="Multiple AWS Accounts (Assume Role)">
+    ```yaml
+    - provider: aws
+      aws_access_key: "AKIAIOSFODNN7EXAMPLE"
+      aws_secret_key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+      assume_role_name: "ProjectDiscoveryReadOnlyRole"
+      account_ids:
+        - "123456789012"
+        - "987654321098"
+      services:
+        - ec2
+        - route53
+        - s3
+    ```
+  </Accordion>
+
+  <Accordion title="Cross-Account Role (Role ARN)">
+    ```yaml
+    - provider: aws
+      assume_role_arn: "arn:aws:iam::123456789012:role/ProjectDiscoveryRole"
+      external_id: "your-external-id"
+      assume_role_session_name: "projectdiscovery_role"
+      services:
+        - ec2
+        - route53
+        - s3
+    ```
+
+    The `external_id` is displayed in the ProjectDiscovery UI when you select the Cross-Account Role method. You can also retrieve it from your account settings.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  The YAML configuration must be **base64-encoded** before passing it as the `config` field in the API request. For example, using the command line: `cat config.yaml | base64`.
+</Note>
+
+**Step 1: Verify the Configuration**
+
+<Note>
+  While verification is optional, it is strongly recommended before creating the integration. This step validates that the credentials are correct and that ProjectDiscovery can successfully connect to your AWS account, saving you from debugging failed enumerations later.
+</Note>
+
+```bash
+curl -X POST https://api.projectdiscovery.io/v1/scans/config/verify \
+  -H 'Content-Type: application/json' \
+  -H 'X-API-Key: <your-api-key>' \
+  -d '{
+    "config_type": "cloudlist",
+    "config": "<base64-encoded-yaml>"
+  }'
+```
+
+A successful response:
+
+```json
+{
+  "is_verified": true,
+  "response": "config verified successfully"
+}
+```
+
+If verification fails, check your credentials, IAM permissions, and role trust policies before proceeding.
+
+**Step 2: Create the Integration**
+
+Once verified, send the base64-encoded configuration to create a cloudlist config:
+
+```bash
+curl -X POST https://api.projectdiscovery.io/v1/scans/config \
+  -H 'Content-Type: application/json' \
+  -H 'X-API-Key: <your-api-key>' \
+  -d '{
+    "name": "My AWS Integration",
+    "config_type": "cloudlist",
+    "config": "<base64-encoded-yaml>"
+  }'
+```
+
+The response includes the config `id` that you will use in the next step:
+
+```json
+{
+  "id": "config-id",
+  "message": "successfully created configuration"
+}
+```
+
+**Step 3: Create an Enumeration**
+
+Use the config `id` from Step 2 to create a cloud asset enumeration:
+
+```bash
+curl -X POST https://api.projectdiscovery.io/v1/asset/enumerate \
+  -H 'Content-Type: application/json' \
+  -H 'X-API-Key: <your-api-key>' \
+  -d '{
+    "cloudlist_config_ids": ["<config-id-from-step-2>"],
+    "name": "AWS Cloud Enumeration"
+  }'
+```
+
+The example above shows a minimal request. Refer to the [Create Enumeration API reference](/api-reference/enumerations/create-enumeration) for the complete list of required and optional fields.
 
 **References:**
 
-1. https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_iam_read-only-console.html
+1. https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html
 2. https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html
-3. https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_request.html
-4. https://docs.aws.amazon.com/sdkref/latest/guide/feature-assume-role-credentials.html
-5. https://docs.logrhythm.com/OCbeats/docs/aws-cross-account-access-using-sts-assume-role
+3. https://docs.aws.amazon.com/sdkref/latest/guide/feature-assume-role-credentials.html
+4. https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts.html
 
 ### Google Cloud Platform (GCP)
 
@@ -927,153 +1385,496 @@ If all checks out, ProjectDiscovery is now actively monitoring your AWS environm
   Click here to open the GCP integration configuration page in the ProjectDiscovery Cloud platform
 </Card>
 
-ProjectDiscovery's GCP integration allows the platform to automatically discover and monitor cloud assets across your GCP account. The integration supports **two discovery approaches** to accommodate different organizational structures and permission models.
+ProjectDiscovery's GCP integration automatically discovers and monitors cloud assets across your GCP environment. The integration has two independent configuration choices — **enumeration scope** (what gets discovered) and **authentication method** (how you connect).
+
+**Supported GCP Services:**
+
+| Service | Description |
+|:---|:---|
+| [Cloud DNS](https://cloud.google.com/dns) | DNS zones and records |
+| [Kubernetes Engine](https://cloud.google.com/kubernetes-engine) | GKE cluster endpoints |
+| [Compute Engine](https://cloud.google.com/products/compute) | VM instances and public IPs |
+| [Cloud Storage](https://cloud.google.com/storage) | Buckets |
+| [Cloud Functions](https://cloud.google.com/functions) | Serverless function endpoints |
+| [Cloud Run](https://cloud.google.com/run) | Container service URLs |
+
+#### Enumeration Scope
+
+Enumeration scope determines **what gets discovered**. This applies regardless of which authentication method you choose.
+
+<CardGroup cols={2}>
+  <Card title="Project-Level" icon="folder">
+    Discovers resources across all GCP projects where the service account has been granted access.
+
+    **When to use:** Scope discovery to one or more specific projects.
+
+    **Configuration:** Leave the `Organization ID` field **empty**.
+  </Card>
+  <Card title="Organization-Level" icon="building">
+    Discovers resources across **all projects under your organization** using the Cloud Asset Inventory API.
+
+    **When to use:** Full visibility across your entire GCP organization.
+
+    **Configuration:** Provide your numeric `Organization ID` (e.g. `123456789012`).
+  </Card>
+</CardGroup>
+
+<Note>
+**Multi-Organization Support** — Monitor multiple GCP organizations by creating separate integrations with different organization IDs for consolidated asset discovery across all your environments.
+</Note>
+
+<AccordionGroup>
+  <Accordion title="How to find your Organization ID">
+  Your Organization ID is a numeric value (e.g. `123456789012`).
+
+  <Tabs>
+    <Tab title="Cloud Console">
+      1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
+      2. Click the **project selector** in the top navigation
+      3. Click the **All** tab — your Organization ID is displayed next to your organization name
+
+      Or go directly to [IAM & Admin > Settings](https://console.cloud.google.com/iam-admin/settings).
+    </Tab>
+    <Tab title="gcloud CLI">
+      ```bash
+      gcloud organizations list
+      ```
+    </Tab>
+    <Tab title="Organization Policies">
+      Navigate to [Organization Policies](https://console.cloud.google.com/iam-admin/orgpolicies) — your Organization ID is displayed in the URL and page header.
+    </Tab>
+  </Tabs>
+  </Accordion>
+
+  <Accordion title="What happens if permissions don't match the scope?">
+  Organization-level enumeration requires roles bound at the **organization level**. If you provide an Organization ID but only have project-level permissions, enumeration will fail with a **permission denied** error. See the required roles in the [Grant Permissions](#service-account-key) step of your chosen authentication method.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+#### Authentication Methods
+
+ProjectDiscovery supports two methods to authenticate with GCP. Both methods work with either enumeration scope.
+
+<CardGroup cols={2}>
+  <Card title="Service Account Key" icon="key" href="#service-account-key">
+    Traditional JSON key file. Simpler to set up, but requires managing long-lived credentials.
+  </Card>
+  <Card title="Workload Identity Federation" icon="shield-halved" href="#workload-identity-federation">
+    Short-lived OIDC tokens. No credentials to manage or rotate. Recommended for security.
+  </Card>
+</CardGroup>
+
+---
+
+#### Service Account Key
 
 <img
   src="/images/GCP_integration_screen.png"
-  alt="GCP Integration Screen"
-  title="GCP Integration Screen"
+  alt="GCP Service Account Key Integration Screen"
+  title="GCP Service Account Key Integration Screen"
   style={{ width:"61%" }}
 />
 
-Supported GCP Services:
+Authenticate using a downloaded JSON key file from a GCP service account. This is the simpler setup but requires you to manage and rotate the key.
 
-- [Cloud DNS](https://cloud.google.com/dns)
-- [Kubernetes Engine](https://cloud.google.com/kubernetes-engine)
-- [Compute Engine](https://cloud.google.com/products/compute)
-- [Bucket](https://cloud.google.com/storage)
-- [Cloud Functions](https://cloud.google.com/functions)
-- [Cloud Run](https://cloud.google.com/run)
+**Prerequisites:**
+- A GCP project where you can create service accounts
+- `Owner` or `IAM Admin` role on the project
 
-**GCP Integration Methods:**
+**Step 1: Create a Service Account**
 
-1. **Organization-Level Asset API** (Recommended for Enterprises)
-   - Uses Google Cloud's **Asset Inventory API** for comprehensive organization-wide discovery
-   - Discovers assets across entire GCP organization with a single configuration
-   - Requires organization-level permissions: `roles/cloudasset.viewer` and `roles/resourcemanager.viewer`
-   - Ideal for large organizations with multiple projects
+```bash
+gcloud iam service-accounts create projectdiscovery-scanner \
+  --project="YOUR_PROJECT_ID" \
+  --display-name="ProjectDiscovery Scanner"
+```
 
-2. **Individual Service APIs** (Default)
-   - Uses individual GCP service APIs for project-specific discovery
-   - Faster execution with detailed resource metadata
-   - Requires project-level permissions for each service
-   - Ideal for focused, single-project discovery
+Or via the [Cloud Console](https://console.cloud.google.com/iam-admin/serviceaccounts): click **Create Service Account**, name it `projectdiscovery-scanner`, and click **Create and Continue**.
 
-### Multi-Organization Support
+**Step 2: Grant Permissions**
 
-ProjectDiscovery supports monitoring **multiple GCP organizations simultaneously**. Simply configure multiple integrations with different organization IDs to get consolidated asset discovery across all your GCP environments (e.g., production, staging, development organizations).
+Grant the required roles based on your [enumeration scope](#enumeration-scope).
 
-### Finding Your Organization ID
+<Tabs>
+  <Tab title="Project-Level">
 
-1. **Via Google Cloud Console:**
-   - Go to the [Google Cloud Console](https://console.cloud.google.com/)
-   - In the top navigation, click on the **project selector** (next to "Google Cloud Platform")
-   - Click **All** tab to view all resources
-   - Look for your organization name - the **Organization ID** is displayed next to it
-   - Alternatively, go to [IAM & Admin > Settings](https://console.cloud.google.com/iam-admin/settings) - your Organization ID will be shown at the top
+  | Role | Role ID |
+  |---|---|
+  | Compute Viewer | `roles/compute.viewer` |
+  | DNS Reader | `roles/dns.reader` |
+  | Storage Bucket Viewer | `roles/storage.bucketViewer` |
+  | Cloud Run Viewer | `roles/run.viewer` |
+  | Cloud Functions Viewer | `roles/cloudfunctions.viewer` |
+  | Kubernetes Engine Viewer | `roles/container.viewer` |
+  | Browser | `roles/browser` |
 
-2. **Via gcloud CLI:**
+  Grant these roles via the [Cloud Console IAM page](https://console.cloud.google.com/iam-admin/iam) or using `gcloud`:
+
+  ```bash
+  for role in roles/compute.viewer roles/dns.reader roles/storage.bucketViewer roles/run.viewer roles/cloudfunctions.viewer roles/container.viewer roles/browser; do
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
+      --member="serviceAccount:projectdiscovery-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+      --role="$role"
+  done
+  ```
+
+  Repeat for each project you want to enumerate.
+  </Tab>
+  <Tab title="Organization-Level">
+
+  | Role | Role ID |
+  |---|---|
+  | Cloud Asset Viewer | `roles/cloudasset.viewer` |
+  | Organization Viewer | `roles/resourcemanager.organizationViewer` |
+  | Folder Viewer | `roles/resourcemanager.folderViewer` |
+  | Browser | `roles/browser` |
+  | Compute Viewer | `roles/compute.viewer` |
+  | DNS Reader | `roles/dns.reader` |
+  | Storage Bucket Viewer | `roles/storage.bucketViewer` |
+  | Cloud Run Viewer | `roles/run.viewer` |
+  | Cloud Functions Viewer | `roles/cloudfunctions.viewer` |
+  | Kubernetes Engine Viewer | `roles/container.clusterViewer` |
+
+  <Note>
+  **Permission Inheritance:** Organization-level IAM roles automatically cascade to all projects and folders within the organization. This means granting these 10 roles at the org level provides access across your entire GCP environment without per-project configuration.
+  </Note>
+
+  Find your Organization ID:
+  ```bash
+  gcloud organizations list
+  ```
+
+  Grant these roles at the **organization level** via the [Cloud Console IAM page](https://console.cloud.google.com/iam-admin/iam) (switch to organization scope) or using `gcloud`:
+
+  ```bash
+  for role in roles/cloudasset.viewer roles/resourcemanager.organizationViewer roles/resourcemanager.folderViewer roles/browser roles/compute.viewer roles/dns.reader roles/storage.bucketViewer roles/run.viewer roles/cloudfunctions.viewer roles/container.clusterViewer; do
+    gcloud organizations add-iam-policy-binding YOUR_ORG_ID \
+      --member="serviceAccount:projectdiscovery-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+      --role="$role"
+  done
+  ```
+  </Tab>
+</Tabs>
+
+**Step 3: Generate Service Account Key**
+
+```bash
+gcloud iam service-accounts keys create key.json \
+  --iam-account="projectdiscovery-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+```
+
+Or via the [Cloud Console](https://console.cloud.google.com/iam-admin/serviceaccounts): click on your service account, go to **Keys** tab, click **Add Key > Create New Key**, choose **JSON** format, and download the key file.
+
+**Step 4: Configure in ProjectDiscovery**
+
+In the ProjectDiscovery platform, create a new GCP integration and select **Service Account Key** as the authentication method. Upload the JSON key file and optionally provide your Organization ID for org-level enumeration and an **optional Project IDs** list to limit discovery to specific projects (leave it empty to scan all projects).
+
+Click **Verify** to confirm the connection, then **Create & Start Discovery**.
+
+<AccordionGroup>
+  <Accordion title="How to find list of project IDs">
+  The **Project IDs** field is optional. If you provide it, **only those projects will be scanned** (not all projects under the organization).
+
+  To list the projects your service account can access:
+
+  ```bash
+  # Authenticate as the service account
+  gcloud auth activate-service-account --key-file=PATH_TO_SA_KEY.json
+
+  # List all projects the service account can see
+  gcloud projects list --format="value(projectId)"
+  ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+#### Workload Identity Federation
+
+<Note>
+**Recommended.** Workload Identity Federation (WIF) eliminates long-lived service account keys. ProjectDiscovery's OIDC identity provider exchanges short-lived tokens (1 hour) with GCP for each enumeration — no credentials are stored or need rotation.
+</Note>
+
+<img
+  src="/images/GCP_Integration_wip_screen.png"
+  alt="GCP Workload Identity Federation Integration Screen"
+  title="GCP Workload Identity Federation Integration Screen"
+  style={{ width:"61%" }}
+/>
+
+**Benefits over service account keys:**
+- No long-lived credentials to manage or rotate
+- Tokens are short-lived (1 hour) and scoped per-enumeration
+- Audit trail in GCP shows federated identity access
+- Follows GCP security best practices
+
+**Prerequisites:**
+- A GCP project with billing enabled
+- `Owner` or `IAM Admin` role on the project (to create WIF resources)
+- The Cloud IAM API enabled on your project
+
+**Step 1: Create a Workload Identity Pool**
+
+```bash
+gcloud iam workload-identity-pools create projectdiscovery-pool \
+  --project="YOUR_PROJECT_ID" \
+  --location="global" \
+  --display-name="ProjectDiscovery Pool"
+```
+
+**Step 2: Add ProjectDiscovery as an OIDC Provider**
+
+```bash
+gcloud iam workload-identity-pools providers create-oidc projectdiscovery-oidc \
+  --project="YOUR_PROJECT_ID" \
+  --location="global" \
+  --workload-identity-pool="projectdiscovery-pool" \
+  --display-name="ProjectDiscovery OIDC" \
+  --issuer-uri="https://oidc.projectdiscovery.io" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.sub=assertion.sub"
+```
+
+**Step 3: Create a Service Account**
+
+```bash
+gcloud iam service-accounts create pd-cloudlist-reader \
+  --project="YOUR_PROJECT_ID" \
+  --display-name="ProjectDiscovery Cloud Reader"
+```
+
+**Step 4: Grant Permissions**
+
+Grant the required roles based on your [enumeration scope](#enumeration-scope).
+
+<Tabs>
+  <Tab title="Project-Level">
+
+  | Role | Role ID |
+  |---|---|
+  | Compute Viewer | `roles/compute.viewer` |
+  | DNS Reader | `roles/dns.reader` |
+  | Storage Bucket Viewer | `roles/storage.bucketViewer` |
+  | Cloud Run Viewer | `roles/run.viewer` |
+  | Cloud Functions Viewer | `roles/cloudfunctions.viewer` |
+  | Kubernetes Engine Viewer | `roles/container.viewer` |
+  | Browser | `roles/browser` |
+
+  Grant these roles via the [Cloud Console IAM page](https://console.cloud.google.com/iam-admin/iam) or using `gcloud`:
+
+  ```bash
+  for role in roles/compute.viewer roles/dns.reader roles/storage.bucketViewer roles/run.viewer roles/cloudfunctions.viewer roles/container.viewer roles/browser; do
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
+      --member="serviceAccount:pd-cloudlist-reader@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+      --role="$role"
+  done
+  ```
+
+  Repeat for each project you want to enumerate.
+  </Tab>
+  <Tab title="Organization-Level">
+
+  | Role | Role ID |
+  |---|---|
+  | Cloud Asset Viewer | `roles/cloudasset.viewer` |
+  | Organization Viewer | `roles/resourcemanager.organizationViewer` |
+  | Folder Viewer | `roles/resourcemanager.folderViewer` |
+  | Browser | `roles/browser` |
+  | Compute Viewer | `roles/compute.viewer` |
+  | DNS Reader | `roles/dns.reader` |
+  | Storage Bucket Viewer | `roles/storage.bucketViewer` |
+  | Cloud Run Viewer | `roles/run.viewer` |
+  | Cloud Functions Viewer | `roles/cloudfunctions.viewer` |
+  | Kubernetes Engine Viewer | `roles/container.clusterViewer` |
+
+  <Note>
+  **Permission Inheritance:** Organization-level IAM roles automatically cascade to all projects and folders within the organization. This means granting these 10 roles at the org level provides access across your entire GCP environment without per-project configuration.
+  </Note>
+
+  Find your Organization ID:
+  ```bash
+  gcloud organizations list
+  ```
+
+  Grant these roles at the **organization level** via the [Cloud Console IAM page](https://console.cloud.google.com/iam-admin/iam) (switch to organization scope) or using `gcloud`:
+
+  ```bash
+  for role in roles/cloudasset.viewer roles/resourcemanager.organizationViewer roles/resourcemanager.folderViewer roles/browser roles/compute.viewer roles/dns.reader roles/storage.bucketViewer roles/run.viewer roles/cloudfunctions.viewer roles/container.clusterViewer; do
+    gcloud organizations add-iam-policy-binding YOUR_ORG_ID \
+      --member="serviceAccount:pd-cloudlist-reader@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+      --role="$role"
+  done
+  ```
+  </Tab>
+</Tabs>
+
+**Step 5: Allow WIF to Impersonate the Service Account**
+
+Bind the service account to your ProjectDiscovery workspace using an attribute condition on the `sub` claim. Replace `YOUR_TEAM_ID` with your Team ID from the ProjectDiscovery platform.
+
+```bash
+gcloud iam service-accounts add-iam-policy-binding \
+  pd-cloudlist-reader@YOUR_PROJECT_ID.iam.gserviceaccount.com \
+  --project="YOUR_PROJECT_ID" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/YOUR_PROJECT_NUMBER/locations/global/workloadIdentityPools/projectdiscovery-pool/attribute.sub/YOUR_TEAM_ID"
+```
+
+<Tip>
+**Finding your Team ID** — In the ProjectDiscovery platform, click on your team name in the left sidebar to reveal your Team ID. Use the copy button to copy it.
+
+<img
+  src="/images/pdcp-teamid.png"
+  alt="Finding your Team ID in ProjectDiscovery"
+  title="Finding your Team ID in ProjectDiscovery"
+  style={{ width:"45%" }}
+/>
+</Tip>
+
+<Note>
+`YOUR_PROJECT_NUMBER` is the numeric project number, not the project ID. Find it with:
+```bash
+gcloud projects describe YOUR_PROJECT_ID --format='value(projectNumber)'
+```
+</Note>
+
+**Step 6: Enable the Cloud Asset API**
+
+The GCP org-level integration uses the Cloud Asset Inventory API (`cloudasset.googleapis.com`) for all discovery operations. This API must be enabled in the project where you created the service account and WIF pool.
+
+```bash
+gcloud services enable cloudasset.googleapis.com --project="YOUR_PROJECT_ID"
+```
+
+To verify it is enabled:
+
+```bash
+gcloud services list \
+  --project="YOUR_PROJECT_ID" \
+  --filter="name:cloudasset.googleapis.com" \
+  --format="value(name,state)"
+```
+
+The output should show `ENABLED`. If the command returns no output, the API is not enabled — run the enable command above.
+
+**Step 7: Get the Provider Resource Path**
+
+```bash
+gcloud iam workload-identity-pools providers describe projectdiscovery-oidc \
+  --project="YOUR_PROJECT_ID" \
+  --location="global" \
+  --workload-identity-pool="projectdiscovery-pool" \
+  --format='value(name)'
+```
+
+This returns a path like:
+```
+projects/123456789012/locations/global/workloadIdentityPools/projectdiscovery-pool/providers/projectdiscovery-oidc
+```
+
+**Step 8: Configure in ProjectDiscovery**
+
+In the ProjectDiscovery platform, create a new GCP integration and select **Workload Identity Federation** as the authentication method. Provide:
+
+| Field | Value |
+|---|---|
+| **Workload Identity Provider** | Full provider path from Step 7 |
+| **Service Account Email** | `pd-cloudlist-reader@YOUR_PROJECT_ID.iam.gserviceaccount.com` |
+| **Organization ID** | Your numeric org ID — leave empty for project-level enumeration |
+| **Project IDs (Optional)** | Limit discovery to specific projects |
+
+Click **Verify** to confirm the connection, then **Create & Start Discovery**.
+
+<AccordionGroup>
+  <Accordion title="How to find list of project IDs">
+  The **Project IDs** field is optional. If you provide it, **only those projects will be scanned** (not all projects under the organization).
+
+  To list the projects you can access:
+
+  ```bash
+  gcloud projects list --format="value(projectId)"
+  ```
+
+  Run this as an org admin (or a principal with org-level visibility) if you need the full list of projects.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+#### GCP Troubleshooting
+
+**"Google Cloud denied access" with Organization ID set**
+
+This error can have two causes:
+
+1. **Cloud Asset API not enabled** — The Cloud Asset Inventory API must be enabled in the project where your service account and WIF pool were created (the project number is visible in your Workload Identity Provider path). Check and enable it:
    ```bash
-   # List all organizations you have access to
-   gcloud organizations list
-   
-   # Get current organization (if configured)
-   gcloud config get-value project
-   gcloud projects describe $(gcloud config get-value project) --format="value(parent.id)"
+   # Check (use the project number from your WIF provider path)
+   gcloud services list --project="YOUR_PROJECT_NUMBER" --filter="name:cloudasset.googleapis.com" --format="value(name,state)"
+   # Fix
+   gcloud services enable cloudasset.googleapis.com --project="YOUR_PROJECT_NUMBER"
    ```
 
-3. **Via Organization Policies Page:**
-   - Navigate to [Organization Policies](https://console.cloud.google.com/iam-admin/orgpolicies) in the Console
-   - Your Organization ID will be displayed in the URL and page header
+2. **Missing org-level IAM roles** — Ensure all required org-level roles are granted. See the Organization-Level tab in the [Grant Permissions](#service-account-key) step for details.
 
-### Checking Your Permissions
+**"GCP token exchange failed"** (WIF only)
+- Verify the Workload Identity Provider path is correct (check for typos)
+- Ensure the OIDC provider issuer URI is `https://oidc.projectdiscovery.io`
+- Check the attribute mapping includes `google.subject=assertion.sub,attribute.sub=assertion.sub` in the OIDC provider configuration
 
-Before setting up the integration, verify you have the necessary permissions:
+**"GCP service account impersonation failed"** (WIF only)
+- Verify `roles/iam.workloadIdentityUser` binding exists on the service account
+- Ensure the `attribute.sub` value in the member principal matches your Team ID
+- Ensure you used the correct project **number** (not project ID) in the member principal
+- Check that the service account email is correct
 
-1. **For Organization-Level Integration:**
-   ```bash
-   # Check if you can list organization assets
-   gcloud organizations list
-   
-   # Check if you have the required roles
-   gcloud organizations get-iam-policy YOUR_ORG_ID --flatten="bindings[].members" --format="table(bindings.role)" --filter="bindings.members:user:YOUR_EMAIL"
-   ```
+**"Workload Identity Pool configuration error"** (WIF only)
 
-2. **For Project-Level Integration:**
-   ```bash
-   # Check project permissions
-   gcloud projects get-iam-policy YOUR_PROJECT_ID --flatten="bindings[].members" --format="table(bindings.role)" --filter="bindings.members:user:YOUR_EMAIL"
-   ```
+The provider path must follow this exact format:
+```
+projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID
+```
 
-## Step-by-Step Setup Instructions
+**Verifying permissions**
 
-### Option 1: Organization-Level Asset API Setup
+```bash
+# Check organization-level roles
+gcloud organizations get-iam-policy YOUR_ORG_ID \
+  --flatten="bindings[].members" \
+  --format="table(bindings.role)" \
+  --filter="bindings.members:serviceAccount:YOUR_SA_EMAIL"
 
-1. **Verify Organization Access:**
-   - Ensure you have `roles/cloudasset.viewer` and `roles/resourcemanager.viewer` at the organization level
-   - You can check this in [IAM & Admin > IAM](https://console.cloud.google.com/iam-admin/iam) by switching to your organization scope
+# Check project-level roles
+gcloud projects get-iam-policy YOUR_PROJECT_ID \
+  --flatten="bindings[].members" \
+  --format="table(bindings.role)" \
+  --filter="bindings.members:serviceAccount:YOUR_SA_EMAIL"
+```
 
-2. **Create Service Account:**
-   - Navigate to any project within your organization
-   - Go to [IAM & Admin > Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts)
-   - Click **Create Service Account**
-   - Name it something like `projectdiscovery-org-scanner`
-   - Click **Create and Continue**
+**Verifying WIF impersonation binding**
 
-3. **Grant Organization-Level Permissions:**
-   - Go to [IAM & Admin > IAM](https://console.cloud.google.com/iam-admin/iam)
-   - Switch to your **Organization** scope (not project)
-   - Click **Grant Access**
-   - Enter your service account email: `projectdiscovery-org-scanner@YOUR_PROJECT_ID.iam.gserviceaccount.com`
-   - Assign these roles:
-     - `Cloud Asset Viewer`
-     - `Organization Viewer`
-   - Click **Save**
+```bash
+gcloud iam service-accounts get-iam-policy YOUR_SA_EMAIL \
+  --format="yaml" \
+  --filter="bindings.role:roles/iam.workloadIdentityUser"
+```
 
-4. **Generate Service Account Key:**
-   - Return to [Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts)
-   - Click on your service account
-   - Go to **Keys** tab
-   - Click **Add Key > Create New Key**
-   - Choose **JSON** format
-   - Download and securely store the key file
+Confirm the output contains a member with your Team ID in the `attribute.sub` path.
 
-### Option 2: Individual Service APIs Setup
+<Info>
+**Security Notes:**
+- ProjectDiscovery only requires **read-only** access to enumerate your cloud assets
+- With WIF, tokens are short-lived (1 hour max) and automatically expire after each enumeration — no credentials are stored
+- You can revoke access at any time by removing IAM bindings or (for WIF) deleting the Workload Identity Pool
+</Info>
 
-1. **Select Target Project:**
-   - Choose the specific project you want to monitor
-   - Note the **Project ID** (not the display name)
-
-2. **Create Service Account:**
-   - Navigate to [IAM & Admin > Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts) in your target project
-   - Click **Create Service Account**
-   - Name it something like `projectdiscovery-scanner`
-   - Click **Create and Continue**
-
-3. **Grant Project-Level Permissions:**
-   - On the same page, assign these roles:
-     - `Compute Viewer`
-     - `DNS Reader`
-     - `Storage Object Viewer`
-     - `Cloud Run Viewer`
-     - `Cloud Functions Viewer`
-     - `Kubernetes Engine Viewer`
-     - `Browser` (for basic project access)
-   - Click **Continue** and then **Done**
-
-4. **Generate Service Account Key:**
-   - Click on your service account
-   - Go to **Keys** tab
-   - Click **Add Key > Create New Key**
-   - Choose **JSON** format
-   - Download and securely store the key file
-
-
-References:
+**References:**
 
 1. https://cloud.google.com/iam/docs/service-account-overview
 2. https://cloud.google.com/iam/docs/keys-create-delete#creating
 3. https://cloud.google.com/asset-inventory/docs/overview
+4. https://cloud.google.com/iam/docs/workload-identity-federation
 
 ### Azure
 
@@ -1335,38 +2136,45 @@ References
   Click here to open the Cloudflare integration configuration page in the ProjectDiscovery Cloud platform
 </Card>
 
-<img
-  src="/images/Cloudflare_integration_screen.png"
-  alt="Cloudflare Integration Screen"
-  title="Cloudflare Integration Screen"
-  style={{ width:"63%" }}
-/>
-
 Supported Cloudflare Services:
 
 - DNS and CDN assets
 
+<Note>
+  Connecting a Cloudflare integration also enables **origin IP exposure** detection under [Misconfigurations](/api-reference/enumerations/list-enumeration-misconfigurations). When a hostname from your asset inventory resolves to the same IP as the origin behind one of your proxied Cloudflare records, it is flagged as an origin exposure finding.
+</Note>
+
 **Cloudflare Integration Methods:**
 
-You can integrate Cloudflare into ProjectDiscovery via one of two methods:
+You can integrate Cloudflare into ProjectDiscovery via one of two methods. A zone-scoped API token is recommended:
 
-1. **Global API Key**
-   - Go to Cloudflare Dashboard.
-   - Under "API Keys", locate the **Global API Key** and click **View.**
-   - Authenticate and copy the key.
-   - Now enter the  Cloudflare account email and Global API Key copied in above step into ProjectDiscovery Cloud Platform.
-   - Give a unique Integration name and click **Verify**.
-2. **API Token**
-   - From the [Cloudflare dashboard ↗](https://dash.cloudflare.com/profile/api-tokens/), go to **My Profile** \> **API Tokens** for user tokens. For Account Tokens, go to **Manage Account** \> **API Tokens**.
-   - Select **Create Token**.
-   - Give required permission (follow reference 2 for details) and create token. Copy the Token
-   - Now enter API Token in ProjectDiscovery Cloud Platform.
-   - Give a unique Integration name and click **Verify**.
+1. **API Token (recommended)**
+   - Open [Cloudflare API tokens](https://dash.cloudflare.com/profile/api-tokens/) and select **Create Token** \> **Create Custom Token**.
+   - Set both **read-only** permissions:
+
+     | Permission Group | Permission | Access |
+     |---|---|---|
+     | Zone | Zone | Read |
+     | Zone | DNS | Read |
+
+   - Under **Zone Resources**, select at least one zone to discover. Select **All zones** only if you need account-wide discovery.
+   - Leave **Client IP Address Filtering** unset. Cloudflare API requests come from ProjectDiscovery platform servers, not dedicated scan IPs. Custom headers configured for scans are not sent on these requests.
+   - Click **Continue to summary** \> **Create Token** and copy the generated token.
+   - In ProjectDiscovery Cloud, select **API Token**, enter the token and an integration name, then click **Verify**.
+2. **Global API Key (broad access)**
+   - Use this only when you cannot use a scoped API token.
+   - Open [Cloudflare API keys](https://dash.cloudflare.com/profile/api-keys), then view and copy the **Global API Key**.
+   - In ProjectDiscovery Cloud, select **Global API Key**, enter the account email, key, and an integration name, then click **Verify**.
+
+**Why both permissions?** Verify lists accessible zones, then reads DNS records from one of them. Zone / Zone / Read permits the first call; Zone / DNS / Read permits the second. A token with only Zone Read can list zones but fails Verify when it reads DNS records.
+
+**If Verify fails:** Check that the token is active, has both permissions above, and includes at least one accessible zone in **Zone Resources**. If zone listing fails with an invalid token error, check the token value and any Client IP Address Filtering. A token restricted to dedicated scan IPs cannot authorize these platform requests.
 
 References:
 
-1. https://developers.cloudflare.com/api/keys
-2. https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
+1. [Create a Cloudflare API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
+2. [List zones: Zone / Zone / Read](https://developers.cloudflare.com/api/resources/zones/methods/list/)
+3. [List DNS records: Zone / DNS / Read](https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/list/)
 
 ### Fastly
 
@@ -1427,3 +2235,72 @@ References:
 
 1. https://docs.digitalocean.com/reference/api/create-personal-access-token/
 2. https://docs.digitalocean.com/reference/api/
+
+### Vercel
+
+<Card title="Configure Vercel Integration" icon="cloud" href="https://cloud.projectdiscovery.io/assets/configure?provider=vercel">
+  Click here to open the Vercel integration configuration page in the ProjectDiscovery Cloud platform
+</Card>
+
+<img
+  src="/images/Vercel_integration_screen.png"
+  alt="Vercel Integration Screen"
+  title="Vercel Integration Screen"
+  style={{ width:"65%" }}
+/>
+
+ProjectDiscovery's Vercel integration pulls the hostnames Vercel serves for your projects into your asset inventory, so the frontends your team ships continuously are scanned alongside the rest of your attack surface. Like the other cloud integrations it runs on ProjectDiscovery's open-source **Cloudlist** engine, reading the Vercel REST API with a token you supply.
+
+Supported Vercel Services:
+
+| Service                                                       | Description                                                                |
+| :------------------------------------------------------------ | :------------------------------------------------------------------------- |
+| [Deployments](https://vercel.com/docs/deployments)            | Deployment hostnames from each project's latest deployments, flagged public or private |
+| [Domains](https://vercel.com/docs/domains)                    | Production domain aliases assigned to each project                         |
+
+**Create the token in Vercel**
+
+- Set the scope selector in the Vercel dashboard to your personal account rather than a team, then open the [Account Tokens page ↗](https://vercel.com/account/tokens).
+- Click **Create Token** and enter a descriptive name.
+- Open the **Scope** dropdown and choose how far the token reaches. See the table below for how each choice behaves here.
+- Choose an **Expiration** and click **Create**.
+- Copy the token now. Vercel shows the value once, prefixed `vcp_`.
+
+<Note>
+  Some Vercel teams require two-factor authentication or SAML before a token can be scoped to them. The Vercel dashboard tells you when you select such a team.
+</Note>
+
+**Choosing a scope**
+
+| Token scope                                          | What ProjectDiscovery enumerates                              | Team ID field                       |
+| :--------------------------------------------------- | :------------------------------------------------------------ | :---------------------------------- |
+| **Team** (select the team, then **All Projects**)    | Every project in that team                                     | Leave empty                         |
+| **Full Account**                                     | Your personal account's projects, unless you supply a Team ID  | Required to reach a team's projects |
+| **Project**                                          | That single project only                                       | Leave empty                         |
+
+**Connect it in ProjectDiscovery**
+
+- Enter the token as **API Access Token**.
+- Enter a **Team ID** (`team_xxx`, shown in Vercel under **Team Settings → General**) only when you are using a Full Account token and want a team's projects. Team-scoped and project-scoped tokens already carry their team, so leave the field empty for those.
+- Give a unique **Integration Name**, set a discovery **Frequency** or keep the daily default, and click **Verify**.
+
+Both services are enumerated by default. To restrict an integration to one of them, create it from [Integrations](https://cloud.projectdiscovery.io/integrations) instead, where the connection form exposes a **Services** selector, or set `services` directly in a Cloudlist configuration as shown in [Cloudlist Providers](/opensource/cloudlist/providers#vercel).
+
+<Tip>
+  A team-scoped token is the least-privilege choice for this integration. It reaches one team, needs no Team ID, and can be revoked without disturbing your other Vercel automation. Pair it with the shortest expiration your rotation schedule allows.
+</Tip>
+
+<Warning>
+  Vercel access tokens have no read-only permission setting. A token carries the permissions of the account that created it, within the scope you select, so scope and expiry are the only controls available to you. ProjectDiscovery issues read requests only.
+</Warning>
+
+**What this integration does not cover**
+
+- **Full deployment history**: only the deployments Vercel reports as a project's latest are enumerated, not every deployment ever created for that project.
+- **Preview and branch aliases**: domains are read from each project's production target, so aliases pointing at preview or branch environments are not enumerated.
+- **The shared `vercel.app` suffix**: the integration reads the projects your token can see. It does not enumerate the wider `*.vercel.app` public suffix.
+
+References:
+
+1. https://vercel.com/docs/accounts/access-tokens
+2. https://vercel.com/docs/rest-api
