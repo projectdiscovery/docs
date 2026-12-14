@@ -1662,6 +1662,16 @@ gcloud iam workload-identity-pools providers create-oidc projectdiscovery-oidc \
 
 If you connect more than one ProjectDiscovery team to this pool, list every Team ID, for example `--attribute-condition="assertion.sub in ['TEAM_ID_1', 'TEAM_ID_2']"`, and add a Step 5 binding for each team.
 
+If you created `projectdiscovery-oidc` before this condition was documented, add the condition to the existing provider:
+
+```bash
+gcloud iam workload-identity-pools providers update-oidc projectdiscovery-oidc \
+  --project="YOUR_PROJECT_ID" \
+  --location="global" \
+  --workload-identity-pool="projectdiscovery-pool" \
+  --attribute-condition="assertion.sub=='YOUR_TEAM_ID'"
+```
+
 **Step 3: Create a Service Account**
 
 ```bash
