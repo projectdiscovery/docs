@@ -134,7 +134,8 @@ Before getting started with this part of the setup ensure that you have complete
       line at the top, that line is ignored and the fields under it are used.
     </Note>
 
-     - Use `id` or `name` for dropdown fields, and `freeform` for text fields.
+     - Values can use Go template syntax with `.Severity`, `.Name`, `.Host`, `.CVSSScore`, `.CVEID`, `.CWEID`, `.CVSSMetrics`, and `.Tags`.
+     - Use `name` to pick a dropdown option by its value, `id` to pick an option or a system field value such as `priority` by its ID, and `freeform` for text fields.
      - Review Atlassian's documentation on [creating custom fields](https://support.atlassian.com/jira-cloud-administration/docs/create-a-custom-field/), or [locating existing custom field IDs](https://confluence.atlassian.com/jirakb/how-to-find-any-custom-field-s-ids-744522503.html).
   </Step>
   <Step title="Finalize your configuration for Jira">
