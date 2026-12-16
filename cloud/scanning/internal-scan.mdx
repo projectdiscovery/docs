@@ -252,4 +252,4 @@ Decide for each category below whether it is in scope with those side effects ac
 ### Excluding devices from a scan
 
 - **Agent based scanning**: Add printer, OT, and appliance ranges to [Scan Exclusions](/cloud/scanning/exclusions) under **Settings → Scan Exclusions**. Exclusions are global, so one entry also covers scheduled and automated scans. Template exclusions work the same way when the range should be scanned but a specific check should not run.
-- **Local scanning and upload**: Nuclei tags its most disruptive templates and leaves them out of default scans; they run only when you request them with `-itags`. Narrow the rest with `-exclude-templates`, or point `-t` at specific template directories.
+- **Local scanning and upload**: Nuclei leaves templates tagged `dos`, `fuzz`, and `bruteforce` out of default scans unless you request them with `-itags`. Printer templates aren't among them and run by default; skip them with `-etags printer`. Narrow the rest with `-exclude-templates`, or point `-t` at specific template directories.
