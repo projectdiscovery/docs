@@ -1,0 +1,331 @@
+---
+title: Running vulnx
+description: "Find CVEs for a product version, check for known exploitation, export results, and scan project dependencies."
+sidebarTitle: Running
+---
+
+<span id="prerequisites-for-cvemap" />
+
+See [Usage](/opensource/vulnx/usage) for all vulnx commands and flags.
+
+## Basic Examples
+
+<span id="list-all-cves-for-confluence" />
+<span id="cpe-data" />
+
+### Search by product and version
+
+List two CVEs affecting Apache Tomcat 8.5.62.
+
+```bash
+vulnx search --product apache:tomcat --version 8.5.62 -n 2
+```
+
+```text
+[CVE-2025-24813] Critical - Apache Tomcat - Path Traversal
+  ↳ Priority: IMMEDIATE | EXPLOITS AVAILABLE | Vuln Age: 655d
+  ↳ CVSS: 9.8 | EPSS: 0.9975 (HIGH) | KEV: ✔
+  ↳ Vendors: apache | Products: tomcat
+  ↳ Patch: ✘ | POCs: 100 | Nuclei Template: ✔ | HackerOne: ✔
+─────────────────────────────────────────────────────────────────────────
+
+[CVE-2026-136824] Critical - Apache Tomcat - Denial of Service
+  ↳ Priority: MEDIUM | No exploits | Vuln Age: 9d (RECENT)
+  ↳ CVSS: 9.8 | EPSS: 0.0096 | KEV: ✘
+  ↳ Vendors: apache | Products: tomcat
+  ↳ Patch: ✘ | POCs: ✘ | Nuclei Template: ✘ | HackerOne: ✘
+
+↳ Showing 2 of 73 total results
+```
+
+A check mark next to KEV means the CVE appears in CISA’s Known Exploited Vulnerabilities catalog.
+
+Search for the same version by CPE.
+
+```bash
+vulnx search --cpe 'cpe:2.3:a:apache:tomcat:8.5.62:*:*:*:*:*:*:*' -n 2
+```
+
+Omit `--version` to search across versions.
+
+```bash
+vulnx search --product atlassian:confluence --all
+```
+
+<span id="list-top-known-exploited-vulnerabilities" />
+<span id="kve-data" />
+
+### Find known exploited vulnerabilities
+
+Narrow the Tomcat results to CVEs in CISA's catalog with `--kev`.
+
+```bash
+vulnx search --product apache:tomcat --version 8.5.62 --kev
+```
+
+List the five most recently published critical CVEs in CISA’s catalog.
+
+```bash
+vulnx search "is_kev:true && severity:critical" --sort-desc cve_created_at -n 5
+```
+
+### Inspect a CVE and its history
+
+Use `vulnx id` to view affected products, remediation, and references.
+
+```bash
+vulnx id CVE-2025-24813
+```
+
+Add `--history` to include changes to the record.
+
+```bash
+vulnx id --history CVE-2024-3400
+```
+
+<span id="list-top-cves-on-hackerone" />
+<span id="hackerone-data" />
+
+### HackerOne reports and rank
+
+The HackerOne check mark in search results indicates that reports are available. Use `vulnx id --json` to see the report count and rank when available. The old `--hackerone` search flag was removed in v2.
+
+```bash
+vulnx id CVE-2021-44228 --json | jq '.h1'
+```
+
+```json
+{
+  "rank": 34,
+  "reports": 671
+}
+```
+
+<span id="shodan-data" />
+
+### Shodan and host exposure
+
+The `exposure` field shows a host count when available. vulnx doesn't provide Shodan queries or a Shodan-specific count.
+
+```bash
+vulnx id CVE-2020-4027 --json | jq '.exposure'
+```
+
+```json
+{
+  "max_hosts": 1,
+  "min_hosts": 1
+}
+```
+
+Neither HackerOne nor exposure is a [search filter](/opensource/vulnx/usage#search-fields). If a record lacks the requested field, `jq` prints `null`.
+
+<span id="json-output" />
+
+### Return CVE IDs only
+
+Pipe JSON results to `jq` to print one CVE ID per line.
+
+```bash
+vulnx search "product:apache:log4j" --severity critical -n 3 --json |
+  jq -r '.results[].cve_id'
+```
+
+```text
+CVE-2022-23305
+CVE-2021-45046
+CVE-2021-44228
+```
+
+### Look up IDs from a file or stdin
+
+Read CVE IDs from a file, one per line.
+
+```text ids.txt
+CVE-2021-44228
+CVE-2024-3400
+```
+
+```bash
+vulnx id --file ids.txt
+```
+
+Pipe text to `vulnx` to look up any CVE IDs it contains.
+
+```bash
+printf 'Report findings: CVE-2021-44228, CVE-2023-4966\n' | vulnx --json
+```
+
+With `--json`, `vulnx id` returns an object for one CVE and an array for multiple CVEs.
+
+### Save a CSV report
+
+Save three critical Log4j results to a CSV file.
+
+```bash
+vulnx search "product:apache:log4j" --severity critical -n 3 -o results.csv
+```
+
+### Count CVEs by vendor
+
+Show the five vendors with the most CVEs in CISA’s catalog.
+
+```bash
+vulnx analyze -f vendor=5 -q "is_kev:true"
+```
+
+```text
+Field: vendor
+╭───────────┬───────╮
+│ VALUE     │ COUNT │
+├───────────┼───────┤
+│ microsoft │   412 │
+│ debian    │   127 │
+│ cisco     │   111 │
+│ apple     │   110 │
+│ google    │   101 │
+╰───────────┴───────╯
+```
+
+To see individual matches alongside the counts, add `--term-facets` to the search.
+
+```bash
+vulnx search "is_kev:true" --term-facets vendor=5 -n 2
+```
+
+## Scanning Dependencies
+
+### Check a package version
+
+Scan a package using `ecosystem/name@version`.
+
+```bash
+vulnx scan npm/lodash@4.17.20
+```
+
+```text
+[AFFECTED] npm/lodash@4.17.20  high, 4 advisories  fix: 4.18.0
+  ↳ CVE-2026-4800    high     8.1 POC  Lodash - Template Injection
+  ↳ CVE-2021-23337   high     7.2 POC TEMPLATE  Lodash - Template Injection
+  ↳ CVE-2025-13465   medium   6.5 POC  Lodash - Prototype Pollution
+  ↳ CVE-2020-28500   medium   5.3 POC  Lodash - Regular Expression Denial of Service
+```
+
+To scan multiple versions, list them in `versions.txt`.
+
+```text versions.txt
+npm/lodash@4.17.20
+pypi/django@3.2.0
+apache:tomcat@8.5.62
+```
+
+```bash
+vulnx scan --list versions.txt
+```
+
+### Scan a folder or lockfile
+
+Scan the current folder locally. Only package names and versions go to SecurityContext.
+
+```bash
+vulnx scan .
+```
+
+Passing a lockfile directly uploads it to SecurityContext.
+
+```bash
+vulnx scan package-lock.json
+```
+
+### Write a VEX document
+
+Write an OpenVEX document and display its first statement.
+
+```bash
+vulnx scan npm/lodash@4.17.20 --vex openvex -o vex.json
+jq '.statements[0]' vex.json
+```
+
+```json
+{
+  "vulnerability": {
+    "name": "CVE-2020-28500"
+  },
+  "products": [
+    {
+      "@id": "pkg:npm/lodash@4.17.20"
+    }
+  ],
+  "status": "affected",
+  "action_statement": "Upgrade to 4.17.21"
+}
+```
+
+The suggested upgrade in each statement applies to that CVE.
+
+## Running vulnx with Docker
+
+Pass the command and flags after the image name.
+
+```bash
+docker run --rm projectdiscovery/vulnx:latest id CVE-2021-44228
+```
+
+<span id="metadata" />
+
+## Advanced Filters
+
+See [Search fields](/opensource/vulnx/usage#search-fields) or list the supported values and examples in your terminal.
+
+```bash
+vulnx filters
+```
+
+### Combine search terms
+
+Use `&&` to combine conditions, `||` for values of the same field, and `NOT` for boolean fields.
+
+```bash
+# Critical CVEs published in the last 30 days
+vulnx search "severity:critical && age_in_days:<30"
+
+# Either high or critical severity
+vulnx search "severity:high || severity:critical"
+
+# Entries in VulnCheck's catalog that CISA hasn't listed
+vulnx search "is_vkev:true && NOT is_kev:true"
+```
+
+<span id="cvss-data" />
+<span id="epss-data" />
+
+### Filter by score and sort results
+
+Filter by minimum CVSS and EPSS scores, then sort by CVSS score.
+
+```bash
+vulnx search "cvss_score:>=9 && epss_score:>=0.9" --sort-desc cvss_score -n 5
+```
+
+<span id="nuclei-template-data" />
+<span id="open-source-software-oss-data" />
+<span id="proof-of-concept-poc-data" />
+<span id="cwe-data" />
+
+### Choose a filter
+
+| To find CVEs that… | Query |
+| --- | --- |
+| Match a keyword and severity | `apache && severity:high` |
+| Were published in a specific month | `cve_created_at:2025-03` |
+| Belong to a weakness category | `cwe:CWE-79` |
+| Affect open-source software | `is_oss:true` |
+| Have a Nuclei template | `is_template:true` |
+| Have a public proof of concept or exploit | `is_poc:true` |
+| Appear in a KEV entry with known ransomware use | `is_ransomware:true` |
+
+Keyword searches accept up to five words. Use one vendor or product per search.
+
+## vulnx Go library
+
+Use the [vulnx Go client](https://pkg.go.dev/github.com/projectdiscovery/vulnx/v2) to search CVE records or [look up a CVE by ID](https://pkg.go.dev/github.com/projectdiscovery/vulnx/v2#Client.GetVulnerabilityByID).
