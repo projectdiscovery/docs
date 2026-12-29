@@ -150,10 +150,10 @@ CVE-2024-3400
 vulnx id --file ids.txt
 ```
 
-Pipe text to `vulnx` to look up any CVE IDs it contains.
+Pipe text to `vulnx id` to look up every CVE ID it contains.
 
 ```bash
-printf 'Report findings: CVE-2021-44228, CVE-2023-4966\n' | vulnx --json
+printf 'Report findings: CVE-2021-44228, CVE-2023-4966\n' | vulnx id --json
 ```
 
 With `--json`, `vulnx id` returns an object for one CVE and an array for multiple CVEs.
