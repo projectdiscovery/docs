@@ -140,14 +140,14 @@
           ]
         },
         {
-          "group": "cvemap",
+          "group": "vulnx",
           "icon": "signs-post",
           "iconType": "solid",
           "pages": [
-            "opensource/cvemap/overview",
-            "opensource/cvemap/install",
-            "opensource/cvemap/usage",
-            "opensource/cvemap/running"
+            "opensource/vulnx/overview",
+            "opensource/vulnx/install",
+            "opensource/vulnx/usage",
+            "opensource/vulnx/running"
           ]
         },
         {
@@ -639,6 +639,14 @@
     "suggestEdit": true
   },
   "redirects": [
+    {
+      "source": "/opensource/cvemap/:slug*",
+      "destination": "/opensource/vulnx/:slug*"
+    },
+    {
+      "source": "/tools/cvemap/:slug*",
+      "destination": "/opensource/vulnx/:slug*"
+    },
     {
       "source": "/tools/:slug*",
       "destination": "/opensource/:slug*"

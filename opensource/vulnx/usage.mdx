@@ -1,0 +1,155 @@
+---
+title: "vulnx Usage"
+description: "Learn vulnx usage including commands, flags, and filters"
+sidebarTitle: "Usage"
+---
+
+## Access help
+
+Use `vulnx --help` to display all commands and global flags.
+
+<span id="cvemap-help-options" />
+
+## vulnx help options
+
+<span id="global-flags" />
+
+```console
+Usage:
+  vulnx [flags]
+  vulnx [command]
+
+Available Commands:
+  analyze     count vulnerabilities by field values (facets)
+  completion  generate completion script for your shell
+  filters     list all available search filters
+  healthcheck check that the SecurityContext API answers
+  help        Help about any command
+  id          get vulnerability details by CVE id
+  scan        scan a dependency file, a folder or a list of package versions
+  search      search vulnerabilities using the vulnerability search api
+  update      update vulnx to latest version
+  version     show vulnx version and check for updates
+
+Flags:
+  -d, --debug[=true|false]                  enable debug output
+      --debug-req[=true|false]              dump http requests to stderr
+      --debug-resp[=true|false]             dump http responses to stderr
+      --disable-update-check[=true|false]   disable automatic vulnx update check
+  -h, --help[=true|false]                   help for vulnx
+  -j, --json[=true|false]                   output raw json (for piping)
+      --no-color[=true|false]               disable colored output
+  -o, --output string                       write output to file, json or csv by extension (error if file exists)
+      --proxy string                        http proxy to use (e.g. http://127.0.0.1:8080)
+      --silent[=true|false]                 silent mode (suppress banner and non-essential output)
+      --timeout duration                    http request timeout (e.g. 30s, 1m) (default 30s)
+      --update[=true|false]                 update vulnx to latest version
+  -v, --verbose[=true|false]                enable verbose output
+
+Use "vulnx [command] --help" for more information about a command.
+```
+
+Run `vulnx <command> --help` for command-specific options.
+
+<AccordionGroup>
+  <Accordion title="vulnx search">
+    | Flag | Description |
+    |------|-------------|
+    | `--all` | Fetch every matching result, page by page (at most 10,000; ignores `--limit`) |
+    | `--cpe` | CVEs affecting one product version, by CPE (for example `cpe:2.3:a:apache:tomcat:8.5.62:*:*:*:*:*:*:*`) |
+    | `--cvss-score` | Minimum CVSS score, as `>=N` (for example `>=7.5`) |
+    | `--detailed` | Show detailed vulnerability information (similar to the `id` command) |
+    | `--epss-score` | Minimum EPSS score, as `>=N` (for example `>=0.5`) |
+    | `--facet-size` | Number of facet buckets to return (1-50) (default 10) |
+    | `--fields` | Fields to include in the response (comma-separated) |
+    | `--kev` | Filter CISA KEV (known exploited vulnerabilities) only (true/false); for VulnCheck KEV use `is_vkev:true` |
+    | `-n, --limit` | Number of results to return (1-1000) (default 10) |
+    | `--offset` | Offset for pagination (start position) |
+    | `--poc` | Filter CVEs with public PoCs (true/false) |
+    | `-p, --product` | Filter by one product, as `vendor:product` or a product name |
+    | `--remote-exploit` | Filter remotely exploitable CVEs (true/false) |
+    | `-s, --severity` | Filter by severity (comma-separated: `critical,high,medium,low,none`) |
+    | `--sort-asc` | Field to sort ascending |
+    | `--sort-desc` | Field to sort descending |
+    | `-t, --template` | Filter CVEs with Nuclei templates (true/false) |
+    | `--term-facets` | Count matches by up to 3 fields, as `field` or `field=size` (comma-separated) |
+    | `--vendor` | Filter by one vendor |
+    | `--version` | With `--product vendor:product`: CVEs affecting that version |
+    | `-a, --vuln-age` | Filter by days since publication (for example `5`, `<10`, `>=30`) |
+    | `--vuln-status` | Filter by NVD status (`analyzed`, `modified`, `deferred`, `received`, `awaiting_analysis`, `undergoing_analysis`; `new`, `confirmed`, `unconfirmed`, `unknown` still accepted) |
+  </Accordion>
+  <Accordion title="vulnx id">
+    | Flag | Description |
+    |---------------|-------------|
+    | `--file` | Read vulnerability IDs from a file (one per line or comma-separated; `#` starts a comment) |
+    | `--history` | Show what changed on each CVE record |
+  </Accordion>
+  <Accordion title="vulnx analyze">
+    | Flag | Description |
+    |------|-------------|
+    | `--facet-size` | Number of buckets per field (1-50) (default 10) |
+    | `-f, --fields` | Up to 3 fields to count CVEs by, as `field` or `field=size` (comma-separated) |
+    | `-q, --query` | Count only the CVEs this `field:value` query matches |
+  </Accordion>
+  <Accordion title="vulnx scan">
+    | Flag | Description |
+    |------|-------------|
+    | `--list` | Read package versions from a file (one per line or comma-separated) |
+    | `--show` | CVEs listed per package in text output (default 10; `0` lists all) |
+    | `--show-all` | List every CVE per package in text output (with `--host`: every affected component and every one not checked; with a folder: clean packages too) |
+    | `--full` | Fetch every CVE of a product version (`vendor:product@version`); `--vex` implies it |
+    | `--vex` | Write a VEX document instead of the report (`openvex` or `cyclonedx`) |
+    | `--vex-author` | Author of the OpenVEX document (default `vulnx`) |
+    | `--wait` | How long to wait for the scan (default 20m) |
+    | `--image`, `--platform` | Scan a public container image, optionally on a platform such as `linux/arm64` (default `linux/amd64`) |
+    | `--host`, `--root` | Scan this machine, or a mounted Linux root filesystem |
+    | `--offline` | With a folder: read the folder and write its SBOM (`--sbom`) or `--json` without contacting SecurityContext |
+    | `--sbom` | With a folder or host, write a CycloneDX SBOM. Use `--sbom=inventory.json` to name the file or `--sbom=-` with `--offline` to print it. |
+    | `--resolve` | With `--offline`, run Maven and Gradle to resolve transitive dependencies. This executes project build code and can contact package registries. Run it in a sandbox. |
+    | `--resolve-timeout` | Limit each Maven or Gradle run with `--resolve` (default 10 minutes) |
+    | `--view` | Choose the host scan display format, one of `grid` (default), `actions`, `brief`, `programs`, `details`, or `markdown` |
+    | `--images` | With a folder: also scan the images named by its Dockerfiles and Compose files |
+    | `--no-ignore` | With a folder: also read files excluded by git ignore rules |
+    | `--fail-on` | With `--host` or a folder: exit 2 if a reachable finding is at or above `kev`, `critical`, or `high` |
+    | `--report` | With `--host` or a folder: upload the SBOM and print a report link that expires in 24 hours |
+    | `--graph` | With `--host`: also write a local graph page of the findings |
+  </Accordion>
+  <Accordion title="vulnx completion">
+    | Flag | Description |
+    |------|-------------|
+    | `--install` | Install the script in the shell's completion directory |
+    | `--user` | With `--install`, install the script for the current user only |
+  </Accordion>
+</AccordionGroup>
+
+## Search fields
+
+Use `field:value` in a [search query](/opensource/vulnx/running#advanced-filters). Run `vulnx filters` for accepted values and examples.
+
+| Topic | Fields |
+| --- | --- |
+| CVE metadata | `cve_id`, `vuln_status`, `cve_created_at`, `age_in_days` |
+| Affected products | `vendor`, `product`, `cpe`, `category`, `deployment_model` |
+| Severity and exploit prediction | `severity`, `cvss_score`, `epss_score` |
+| Known exploitation | `is_kev` (CISA), `is_vkev` (VulnCheck), `is_ransomware`, `is_initial_access` |
+| Network access and authentication | `is_remote`, `is_auth` |
+| Weakness and open-source software | `cwe`, `is_oss` |
+| Proofs of concept and Nuclei templates | `is_poc`, `is_template` |
+
+Use `cve_updated_at` and `trending` only for sorting. Use `year` only for counting results by publication year.
+
+For data available in CVE details, see [HackerOne reports and rank](/opensource/vulnx/running#hackerone-reports-and-rank) and [Shodan and host exposure](/opensource/vulnx/running#shodan-and-host-exposure).
+
+## Notes on usage
+
+- Run `vulnx` without a command to view the vulnerability dashboard.
+- `vulnx id` accepts up to 100 CVE IDs from arguments, a file, or stdin.
+- Use `--json` for pipelines or `-o` with a new `.json` or `.csv` file.
+- Run `vulnx healthcheck` to check connectivity to SecurityContext.
+
+## References
+
+- [SecurityContext](https://securitycontext.com)
+- [CISA Known Exploited Vulnerabilities Catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
+- [VulnCheck KEV](https://vulncheck.com)
+- [Exploit Prediction Scoring System (EPSS)](https://www.first.org/epss/)
